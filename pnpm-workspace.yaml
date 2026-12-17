@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+  - infrastructure/aws
+onlyBuiltDependencies:
+  - "@node-rs/argon2"
+  - esbuild
+  - mongodb-memory-server
+  - sharp
+  - unrs-resolver

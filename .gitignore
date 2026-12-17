@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+cdk.out/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+!.env.example
+.dev-mongo/
+.DS_Store
+*.log
+next-env.d.ts

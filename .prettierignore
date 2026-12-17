@@ -1,0 +1,9 @@
+node_modules
+dist
+.next
+coverage
+pnpm-lock.yaml
+cdk.out
+playwright-report
+test-results
+docs/source
