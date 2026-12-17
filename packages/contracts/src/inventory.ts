@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { objectIdSchema, positiveQuantitySchema, quantitySchema, freeText } from './common.js';
-import { lotNumberSchema, type MaterialRef } from './material.js';
-import type { WarehouseRef } from './warehouse.js';
+import { objectIdSchema, positiveQuantitySchema, quantitySchema, freeText } from './common';
+import { lotNumberSchema, type MaterialRef } from './material';
+import type { WarehouseRef } from './warehouse';
 
 export const ADJUSTMENT_TYPES = [
   'OPENING_BALANCE',

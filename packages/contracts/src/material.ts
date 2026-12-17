@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { quantitySchema, freeText } from './common.js';
-import { handlingCapabilitySchema, type HandlingCapability } from './warehouse.js';
+import { quantitySchema, freeText } from './common';
+import { handlingCapabilitySchema, type HandlingCapability } from './warehouse';
 
 export const UOMS = ['PCS', 'SET', 'BOX', 'KG', 'M', 'L'] as const;
 export const uomSchema = z.enum(UOMS);

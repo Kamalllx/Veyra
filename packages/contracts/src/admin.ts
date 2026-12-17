@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema, roleSchema, type Role } from './common.js';
+import { objectIdSchema, roleSchema, type Role } from './common';
 
 // ---------------------------------------------------------------- Users & access
 

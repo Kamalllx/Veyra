@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { objectIdSchema, positiveQuantitySchema } from './common.js';
-import type { MaterialRef } from './material.js';
-import type { WarehouseRef } from './warehouse.js';
-import type { StockHealth } from './inventory.js';
+import { objectIdSchema, positiveQuantitySchema } from './common';
+import type { MaterialRef } from './material';
+import type { WarehouseRef } from './warehouse';
+import type { StockHealth } from './inventory';
 
 // ---------------------------------------------------------------- Alerts
 

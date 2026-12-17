@@ -1,6 +1,7 @@
 import {
   ACTIVE_TRANSFER_STATUSES,
   TERMINAL_TRANSFER_STATUSES,
+  UOM_LABELS,
   formatQuantity,
   type TimelineEntryDto,
   type TransferDto,
@@ -200,7 +201,7 @@ export async function transferTimeline(ctx: RequestContext, id: string): Promise
       at: m.createdAt.toISOString(),
       action: m.type,
       actor: { id: m.actorId, name: m.actorName },
-      summary: `${qty} ${mat?.uom ?? ''} ${mat?.sku ?? ''} ${verb} ${wh}`.replace(/\s+/g, ' ').trim(),
+      summary: `${qty} ${mat ? UOM_LABELS[mat.uom] : ''} ${mat?.sku ?? ''} ${verb} ${wh}`.replace(/\s+/g, ' ').trim(),
       metadata: { onHandAfter: m.onHandAfter, reservedAfter: m.reservedAfter, movementKey: m.movementKey, variance: m.varianceQuantity },
     });
   }

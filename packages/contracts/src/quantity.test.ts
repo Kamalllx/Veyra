@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatPaise, formatQuantity, parseQuantity, addQuantities } from './quantity.js';
-import { createTransferInputSchema, stockAdjustmentInputSchema } from './index.js';
+import { formatPaise, formatQuantity, parseQuantity, addQuantities } from './quantity';
+import { createTransferInputSchema, stockAdjustmentInputSchema } from './index';
 
 describe('parseQuantity', () => {
   it('parses whole units for scale 0', () => {

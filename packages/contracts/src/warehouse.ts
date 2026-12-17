@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { freeText, objectIdSchema } from './common.js';
+import { freeText, objectIdSchema } from './common';
 
 export const WAREHOUSE_TYPES = [
   'CENTRAL',

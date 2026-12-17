@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { objectIdSchema } from './common.js';
+import { objectIdSchema } from './common';
 
 export const AGENT_RUN_STATUSES = [
   'QUEUED',

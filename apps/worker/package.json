@@ -1,0 +1,26 @@
+{
+  "name": "@veyra/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Veyra asynchronous worker: outbox publication, SQS consumption, radar scans and maintenance",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "build": "tsup",
+    "start": "node dist/main.js",
+    "replay-dlq": "tsx src/replay-dlq.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1193.0",
+    "@veyra/contracts": "workspace:*",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

@@ -44,8 +44,8 @@ export function classifyHealth(
   levels: StockPolicyLevels,
   excessMultiplierBp: number,
 ): StockHealth {
-  if (available <= 0) return 'OUT';
   if (levels.safetyStock === 0 && levels.targetStock === 0) return 'UNPLANNED';
+  if (available <= 0) return 'OUT';
   if (available * 2 < levels.safetyStock) return 'CRITICAL';
   if (available < levels.safetyStock) return 'LOW';
   if (levels.targetStock > 0 && available * 10_000 > levels.targetStock * excessMultiplierBp) {

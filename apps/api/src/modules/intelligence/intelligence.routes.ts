@@ -140,7 +140,8 @@ export function intelligenceRoutes(api: ApiRouter): void {
           type: w.type,
           geo: w.geo?.lat !== undefined ? { lat: w.geo.lat, lng: w.geo.lng } : undefined,
           status: w.status,
-          stock: n
+          stock:
+            n && (n.onHand > 0 || n.reserved > 0 || n.safetyStock > 0 || n.targetStock > 0 || n.inbound.length > 0)
             ? { onHand: n.onHand, available, safetyStock: n.safetyStock, targetStock: n.targetStock, health: classifyHealth(available, n, snap!.policy.excessMultiplierBp) }
             : undefined,
           openAlerts: alertCount.get(w._id.toString()) ?? 0,

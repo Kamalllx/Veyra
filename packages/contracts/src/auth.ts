@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Role } from './common.js';
+import type { Role } from './common';
 
 export const loginInputSchema = z.object({
   email: z
