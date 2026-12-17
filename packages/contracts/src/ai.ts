@@ -58,6 +58,7 @@ export const EVIDENCE_KINDS = [
   'PROPOSAL',
   'DISCREPANCY',
   'RUN',
+  'METRICS',
 ] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 

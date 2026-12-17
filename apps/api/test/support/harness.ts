@@ -5,7 +5,8 @@ import type { Express } from 'express';
 import { inject } from 'vitest';
 import type { HandlingCapability, Role, Uom } from '@veyra/contracts';
 import { loadConfig } from '../../src/config.js';
-import { createApp, type AppDeps } from '../../src/app.js';
+import { createApp } from '../../src/app.js';
+import { buildRuntime, type Runtime, type RuntimeOverrides } from '../../src/runtime.js';
 import { ensureSchema } from '../../src/platform/db.js';
 import { Org, User } from '../../src/modules/identity/identity.models.js';
 import { Warehouse, RouteLane } from '../../src/modules/warehouse/warehouse.models.js';
@@ -106,17 +107,25 @@ export async function seedFixture(): Promise<Fixture> {
   };
 }
 
-export function buildTestApp(overrides: Partial<AppDeps> = {}): Express {
-  const config = loadConfig({
+export const testConfig = () =>
+  loadConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
     RATE_LIMIT_PER_MINUTE: '100000',
+    AI_RUNS_PER_MINUTE: '1000',
     ALLOWED_ORIGINS: 'http://localhost:3000',
+    AI_PROVIDER: 'disabled',
   } as NodeJS.ProcessEnv);
+
+/** Full application (all bounded contexts) with AI disabled unless a provider is injected. */
+export async function buildTestRuntime(overrides: RuntimeOverrides = {}): Promise<Runtime> {
+  return buildRuntime(testConfig(), { provider: null, inlineAi: true, liveEvents: false, ...overrides });
+}
+
+export function buildTestApp(): Express {
   const { app } = createApp({
-    config,
+    config: testConfig(),
     features: async () => ({ aiEnabled: false, aiProvider: 'disabled', aiConfigured: false, aiModelId: null, eventDelivery: 'local' }),
-    ...overrides,
   });
   return app;
 }

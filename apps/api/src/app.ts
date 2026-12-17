@@ -23,7 +23,7 @@ import { policyRoutes } from './modules/policy/policy.module.js';
 
 export interface AppDeps {
   config: AppConfig;
-  features: () => Promise<FeatureFlags>;
+  features: (orgId?: string) => Promise<FeatureFlags>;
   /** Additional bounded contexts (intelligence, AI, analytics, live events) register here. */
   modules?: ((api: ApiRouter) => void)[];
 }

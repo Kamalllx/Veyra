@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import type { Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import {
   createUserInputSchema,
@@ -36,7 +36,7 @@ const getDummyHash = () => (dummyHash ??= hashPassword('timing-equaliser-not-a-r
 export interface IdentityOptions {
   sessionTtlHours: number;
   cookieSecure: boolean;
-  features: () => Promise<FeatureFlags>;
+  features: (orgId?: string) => Promise<FeatureFlags>;
 }
 
 function toUserDto(u: UserDoc): UserDto {
@@ -111,7 +111,7 @@ async function login(req: AuthedRequest, res: Response, input: z.infer<typeof lo
       warehouseIds: user.warehouseIds.map((w) => w.toString()),
     },
     csrfToken,
-    features: await opts.features(),
+    features: await opts.features(user.orgId.toString()),
   };
 }
 
@@ -181,7 +181,7 @@ export function identityRoutes(api: ApiRouter, opts: IdentityOptions): void {
     limit: 20,
     standardHeaders: 'draft-8',
     legacyHeaders: false,
-    keyGenerator: (req) => `${req.ip}:${String((req.body as { email?: unknown })?.email ?? '').toLowerCase().slice(0, 254)}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip ?? '0.0.0.0')}:${String((req.body as { email?: unknown })?.email ?? '').toLowerCase().slice(0, 254)}`,
     handler: () => {
       throw new AppError('RATE_LIMITED', 'Too many sign-in attempts. Try again later.');
     },
@@ -226,7 +226,7 @@ export function identityRoutes(api: ApiRouter, opts: IdentityOptions): void {
           warehouseIds: [...ctx.actor.warehouseIds],
         },
         csrfToken: (req as AuthedRequest).csrfToken!,
-        features: await opts.features(),
+        features: await opts.features(ctx.actor.orgId),
       };
     },
   });
