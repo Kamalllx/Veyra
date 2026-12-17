@@ -36,6 +36,8 @@ import { toTransferDto } from './transfer.queries.js';
  */
 export const faultInjection: { afterSourceDebit?: (() => void) | undefined } = {};
 
+const UNPLANNED = { safetyStock: 0, targetStock: 0 } as const;
+
 const parties = (t: Pick<TransferDoc, 'sourceWarehouseId' | 'destinationWarehouseId' | 'requestedBy'>) => ({
   sourceWarehouseId: t.sourceWarehouseId.toString(),
   destinationWarehouseId: t.destinationWarehouseId.toString(),
@@ -293,10 +295,11 @@ const approve: Handler<'approve'> = async ({ ctx, session, transfer: t, input })
       reason: `Reserved for ${t.number}`,
     });
     // Make the destination position visible (with zero stock) so incoming quantities show up.
-    const m = matById.get(line.materialId.toString());
+    // Positions created by transfers are UNPLANNED (no safety/target) until someone sets levels:
+    // receiving stock must not silently create replenishment obligations at that site.
     await ensurePosition(
       { orgId: ctx.actor.orgId, warehouseId: t.destinationWarehouseId.toString(), materialId: line.materialId.toString(), lotKey: line.lotKey },
-      { safetyStock: m?.defaultSafetyStock ?? 0, targetStock: m?.defaultTargetStock ?? 0 },
+      UNPLANNED,
       session,
     );
   }
@@ -495,10 +498,9 @@ const complete: Handler<'complete'> = async ({ ctx, session, transfer: t, input 
     });
     faultInjection.afterSourceDebit?.();
 
-    const m = matById.get(line.materialId.toString());
     const destPos = await ensurePosition(
       { orgId: ctx.actor.orgId, warehouseId: t.destinationWarehouseId.toString(), materialId: line.materialId.toString(), lotKey: line.lotKey },
-      { safetyStock: m?.defaultSafetyStock ?? 0, targetStock: m?.defaultTargetStock ?? 0 },
+      UNPLANNED,
       session,
     );
     if (accepted > 0) {

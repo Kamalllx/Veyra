@@ -57,7 +57,7 @@ export async function touchActiveWarehouse(orgId: string, warehouseId: string, s
   return w;
 }
 
-async function createWarehouse(ctx: RequestContext, input: z.infer<typeof warehouseInputSchema>): Promise<WarehouseDto> {
+export async function createWarehouse(ctx: RequestContext, input: z.infer<typeof warehouseInputSchema>): Promise<WarehouseDto> {
   if (!permissions.manageWarehouses(ctx.actor)) throw forbidden();
   try {
     return await runInTransaction(async (session) => {
@@ -158,7 +158,7 @@ async function toRouteDtos(orgId: string, routes: RouteDoc[]): Promise<RouteDto[
   }));
 }
 
-async function upsertRoute(ctx: RequestContext, input: z.infer<typeof routeInputSchema>): Promise<RouteDto> {
+export async function upsertRoute(ctx: RequestContext, input: z.infer<typeof routeInputSchema>): Promise<RouteDto> {
   if (!permissions.manageRoutes(ctx.actor)) throw forbidden();
   if (input.sourceWarehouseId === input.destinationWarehouseId) {
     throw new AppError('VALIDATION_FAILED', 'A route needs two different warehouses');

@@ -255,7 +255,7 @@ export async function adjustStock(ctx: RequestContext, input: AdjustmentInput) {
   });
 }
 
-async function updateStockPolicy(ctx: RequestContext, inventoryId: string, input: z.infer<typeof stockPolicyUpdateSchema>) {
+export async function updateStockPolicy(ctx: RequestContext, inventoryId: string, input: z.infer<typeof stockPolicyUpdateSchema>) {
   return runInTransaction(async (session) => {
     const before = await Inventory.findOne({ _id: oid(inventoryId), orgId: oid(ctx.actor.orgId) }).session(session).lean<InventoryDoc>();
     if (!before) throw notFound('Inventory position');

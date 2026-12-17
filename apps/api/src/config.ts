@@ -9,7 +9,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().default(4000),
   /** Private listener for worker → API calls. Never routed by the public load balancer. */
   INTERNAL_PORT: z.coerce.number().int().default(4001),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/veyra?replicaSet=rs0'),
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27018/veyra?replicaSet=rs0&directConnection=true'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   COOKIE_SECURE: bool.default(false),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(12),

@@ -38,7 +38,7 @@ export function toMaterialDto(m: MaterialDoc): MaterialDto {
   };
 }
 
-async function createMaterial(ctx: RequestContext, input: z.infer<typeof materialInputSchema>): Promise<MaterialDto> {
+export async function createMaterial(ctx: RequestContext, input: z.infer<typeof materialInputSchema>): Promise<MaterialDto> {
   if (!permissions.manageMaterials(ctx.actor)) throw forbidden();
   if (input.defaultTargetStock < input.defaultSafetyStock) {
     throw new AppError('VALIDATION_FAILED', 'Default target stock must be at least the default safety stock');
