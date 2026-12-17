@@ -1,0 +1,53 @@
+import { z } from 'zod';
+
+const bool = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1');
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().default(4000),
+  /** Private listener for worker → API calls. Never routed by the public load balancer. */
+  INTERNAL_PORT: z.coerce.number().int().default(4001),
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/veyra?replicaSet=rs0'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  COOKIE_SECURE: bool.default(false),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(12),
+  /** Comma-separated origins permitted for state-changing requests (same-origin deployments need one). */
+  ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
+  INTERNAL_SERVICE_TOKEN: z.string().min(24).default('dev-internal-token-change-me-please'),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(600),
+
+  AI_PROVIDER: z.enum(['bedrock', 'disabled']).default('bedrock'),
+  AWS_REGION: z.string().default('ap-south-1'),
+  BEDROCK_REGION: z.string().optional(),
+  BEDROCK_MODEL_ID: z.string().default('global.anthropic.claude-haiku-4-5-20251001-v1:0'),
+  BEDROCK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(25_000),
+  AI_RUNS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+
+  EVENT_DELIVERY: z.enum(['local', 'sqs']).default('local'),
+  LIVE_EVENTS: z.enum(['change-stream', 'poll']).default('change-stream'),
+});
+
+export type AppConfig = z.infer<typeof envSchema> & { allowedOrigins: string[] };
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid configuration:\n${problems}`);
+  }
+  const cfg = parsed.data;
+  if (cfg.NODE_ENV === 'production') {
+    if (cfg.INTERNAL_SERVICE_TOKEN.startsWith('dev-')) {
+      throw new Error('INTERNAL_SERVICE_TOKEN must be set to a strong secret in production');
+    }
+  }
+  return {
+    ...cfg,
+    allowedOrigins: cfg.ALLOWED_ORIGINS.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean),
+  };
+}
