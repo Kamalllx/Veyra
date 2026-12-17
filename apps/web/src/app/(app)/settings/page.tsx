@@ -35,17 +35,16 @@ function PolicyTab() {
   const qc = useQueryClient();
   const policy = usePolicy();
   const history = useQuery({ queryKey: ['policy', 'history'], queryFn: () => api<{ version: number; changeNote?: string; updatedAt: string; updatedBy?: { name: string } }[]>('/policy/history') });
-  const [draft, setDraft] = React.useState<OperationalPolicy | null>(null);
+  const [edits, setDraft] = React.useState<OperationalPolicy | null>(null);
+  const draft = edits ?? policy.data?.policy ?? null;
   const [note, setNote] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (policy.data) setDraft(policy.data.policy);
-  }, [policy.data]);
   const save = useMutation({
     mutationFn: () => api('/policy', { method: 'PUT', body: { policy: draft, expectedVersion: policy.data!.version, changeNote: note } }),
     onSuccess: () => {
       toast.success('Policy updated', { description: 'The radar re-evaluates alerts under the new policy.' });
       setNote('');
+      setDraft(null);
       void qc.invalidateQueries({ queryKey: ['policy'] });
     },
     onError: (e) => setError(errorMessage(e)),

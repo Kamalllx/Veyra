@@ -10,7 +10,7 @@ import {
   type WarehouseDto,
 } from '@veyra/contracts';
 import { permissions } from '@veyra/domain';
-import { ApiRouter, idParams } from '../../platform/http/router.js';
+import { type ApiRouter, idParams } from '../../platform/http/router.js';
 import { AppError, conflict, forbidden, isDuplicateKeyError, notFound, versionConflict } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';
 import { recordEvents } from '../../platform/outbox.js';

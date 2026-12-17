@@ -64,6 +64,7 @@ export function MaterialCombobox({
   placeholder?: string;
   className?: string;
 }) {
+  const listId = React.useId();
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState('');
   const [debounced, setDebounced] = React.useState('');
@@ -80,6 +81,7 @@ export function MaterialCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
+          aria-controls={listId}
           aria-invalid={invalid}
           className={cn(
             'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive',
@@ -102,7 +104,7 @@ export function MaterialCombobox({
             <Search className="size-4 text-muted-foreground" aria-hidden />
             <Command.Input value={q} onValueChange={setQ} placeholder="Type to search…" className="h-10 flex-1 bg-transparent text-sm outline-none" />
           </div>
-          <Command.List className="max-h-72 overflow-y-auto p-1">
+          <Command.List id={listId} className="max-h-72 overflow-y-auto p-1">
             <Command.Empty className="py-6 text-center text-sm text-muted-foreground">{isFetching ? 'Searching…' : 'No materials found'}</Command.Empty>
             {(data?.items ?? []).map((m) => (
               <Command.Item

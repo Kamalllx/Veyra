@@ -1,0 +1,82 @@
+# Veyra local stack: MongoDB replica set + domain API + worker + web.
+#   docker compose up -d --build
+#   docker compose run --rm api node dist/seed.js --reset     # synthetic demo data
+#   open http://localhost:3000   (admin@veyra.demo / Veyra@Demo2026)
+# Host ports are overridable to avoid clashes: WEB_PORT, API_PORT, MONGO_PORT.
+name: veyra
+
+x-api-env: &api-env
+  NODE_ENV: production
+  MONGODB_URI: mongodb://mongo:27017/veyra?replicaSet=rs0
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-compose-internal-token-0123456789abcdef}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  EVENT_DELIVERY: local
+  AI_PROVIDER: ${AI_PROVIDER:-bedrock}
+  AWS_REGION: ${AWS_REGION:-ap-south-1}
+  BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-global.anthropic.claude-haiku-4-5-20251001-v1:0}
+  SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Veyra@Demo2026}
+  SEED_ALLOW_RESET: 'true'
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '${MONGO_PORT:-27018}:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      # Initialises the single-node replica set on first boot; transactions require a replica set.
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: veyra-api:local
+    environment:
+      <<: *api-env
+    # Optional: mount AWS credentials read-only to enable Bedrock locally.
+    # volumes: ["~/.aws:/home/node/.aws:ro"]
+    ports:
+      - '${API_PORT:-4000}:4000'
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    image: veyra-worker:local
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4001
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-compose-internal-token-0123456789abcdef}
+      EVENT_DELIVERY: local
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:4000
+    image: veyra-web:local
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

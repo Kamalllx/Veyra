@@ -2,7 +2,7 @@
   "name": "veyra",
   "private": true,
   "version": "1.0.0",
-  "description": "Veyra — Intelligent Material Operations Platform. Every movement. Accounted for.",
+  "description": "Veyra \u2014 Intelligent Material Operations Platform. Every movement. Accounted for.",
   "packageManager": "pnpm@10.22.0",
   "engines": {
     "node": ">=22.12.0"
@@ -13,12 +13,13 @@
     "seed": "pnpm --filter @veyra/api seed",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "eslint . --max-warnings=0 && pnpm --filter @veyra/web lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
-    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

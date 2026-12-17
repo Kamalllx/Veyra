@@ -12,7 +12,6 @@ import { Checkbox } from '@/components/ui/primitives';
 
 export function PlanView({ plan, onPropose, proposing }: { plan: PlanDto; onPropose?: (legs: number[]) => void; proposing?: boolean }) {
   const [selected, setSelected] = React.useState<number[]>(() => plan.legs.map((l) => l.legIndex));
-  React.useEffect(() => setSelected(plan.legs.map((l) => l.legIndex)), [plan.id, plan.legs]);
   const m = plan.material;
   return (
     <div className="space-y-4">

@@ -29,16 +29,14 @@ function SimulateInner() {
   const params = useSearchParams();
   const { can } = useAuth();
   const prefill = useMaterial(params.get('materialId') ?? undefined);
-  const [material, setMaterial] = React.useState<MaterialDto | null>(null);
+  const [pickedMaterial, setMaterial] = React.useState<MaterialDto | null>(null);
   const [moves, setMoves] = React.useState<MoveDraft[]>([{ source: params.get('source') ?? undefined, destination: params.get('destination') ?? undefined, quantity: params.get('quantity') ?? '' }]);
   const [multiplier, setMultiplier] = React.useState(100);
   const [horizon, setHorizon] = React.useState('72');
   const [delays, setDelays] = React.useState<Record<string, string>>({});
   const [result, setResult] = React.useState<SimulationResultDto | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (prefill.data && !material) setMaterial(prefill.data);
-  }, [prefill.data, material]);
+  const material = pickedMaterial ?? prefill.data ?? null;
 
   const inbound = useQuery({
     queryKey: ['transfers', 'sim-inbound', material?.id],

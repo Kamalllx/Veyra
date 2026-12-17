@@ -208,8 +208,8 @@ export default function WarehouseDetailPage() {
           )}
         </div>
       </div>
-      <WarehouseDialog open={edit} onOpenChange={setEdit} warehouse={d} />
-      <AdjustmentDialog open={adjust} onOpenChange={setAdjust} preset={{ warehouseId: id }} />
+      {edit && <WarehouseDialog open onOpenChange={setEdit} warehouse={d} />}
+      {adjust && <AdjustmentDialog open onOpenChange={setAdjust} preset={{ warehouseId: id }} />}
       <Dialog open={statusOpen} onOpenChange={setStatusOpen}>
         <DialogContent size="sm">
           <DialogHeader>

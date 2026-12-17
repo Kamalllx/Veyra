@@ -1,0 +1,23 @@
+{
+  "name": "@veyra/infrastructure-aws",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AWS CDK infrastructure for Veyra (ECS Fargate, ALB, CloudFront, SQS, Bedrock access, OIDC CI role)",
+  "scripts": {
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy --all --require-approval never",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.4.2"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1151.0",
+    "tsx": "^4.23.16",
+    "vitest": "^5.1.2"
+  }
+}

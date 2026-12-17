@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { type Types } from 'mongoose';
 import { z } from 'zod';
 import {
   OBJECTIVES,
@@ -35,7 +35,7 @@ export interface AgentToolContext {
 const qty = (n: number, m: Pick<MaterialDoc, 'scale' | 'uom'>) => `${formatQuantity(n, m.scale)} ${m.uom}`;
 
 /** Free text from operational records is untrusted: bounded, de-controlled and labelled as such. */
-const untrusted = (s: string | undefined) => (s ? s.replace(/[\u0000-\u001f]+/g, ' ').slice(0, 200) : undefined);
+const untrusted = (s: string | undefined) => (s ? s.replace(/\p{Cc}+/gu, ' ').slice(0, 200) : undefined);
 
 /** Binds tool definitions to the agent context type so inputs and ctx are fully typed. */
 const tool = <S extends z.ZodType>(def: ToolDefinition<AgentToolContext, S>) => def as unknown as ToolDefinition<AgentToolContext>;
@@ -51,9 +51,6 @@ async function guard(fn: () => Promise<ToolOutcome>): Promise<ToolOutcome> {
   }
 }
 
-async function resolveMaterial(ctx: AgentToolContext, materialId: string): Promise<MaterialDoc | null> {
-  return Material.findOne({ _id: oid(materialId), orgId: oid(ctx.request.actor.orgId) }).lean<MaterialDoc>();
-}
 
 export function buildToolRegistry(): ToolRegistry<AgentToolContext> {
   const registry = new ToolRegistry<AgentToolContext>();

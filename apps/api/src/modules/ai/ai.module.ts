@@ -11,7 +11,7 @@ import {
 } from '@veyra/contracts';
 import { permissions } from '@veyra/domain';
 import { BedrockConverseProvider, ProviderError, orchestrate, type ModelProvider, type ToolRegistry } from '@veyra/ai-orchestration';
-import { ApiRouter, idParams } from '../../platform/http/router.js';
+import { type ApiRouter, idParams } from '../../platform/http/router.js';
 import { AppError, forbidden, notFound } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';
 import { logger } from '../../platform/logger.js';

@@ -190,8 +190,8 @@ function InventoryInner() {
           )}
         </div>
       </Section>
-      <AdjustmentDialog open={adjustOpen} onOpenChange={setAdjustOpen} preset={adjustPreset} />
-      <PolicyDialog row={policyRow} onOpenChange={(o) => !o && setPolicyRow(null)} />
+      {adjustOpen && <AdjustmentDialog open onOpenChange={setAdjustOpen} preset={adjustPreset} />}
+      {policyRow && <PolicyDialog key={policyRow.id} row={policyRow} onOpenChange={(o) => !o && setPolicyRow(null)} />}
       <PositionDrawer id={drawerId} onOpenChange={(o) => !o && setDrawerId(null)} />
     </>
   );

@@ -40,20 +40,7 @@ export function AdjustmentDialog({ open, onOpenChange, preset }: { open: boolean
   const [reason, setReason] = React.useState('');
   const [reference, setReference] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const [key, setKey] = React.useState(newIdempotencyKey);
-
-  React.useEffect(() => {
-    if (open) {
-      setWarehouseId(preset?.warehouseId);
-      setMaterial(preset?.material ?? null);
-      setLot(preset?.lotKey && preset.lotKey !== 'UNTRACKED' ? preset.lotKey : '');
-      setQuantity('');
-      setReason('');
-      setReference('');
-      setError(null);
-      setKey(newIdempotencyKey());
-    }
-  }, [open, preset?.warehouseId, preset?.material, preset?.lotKey]);
+  const [key] = React.useState(newIdempotencyKey);
 
   const allowedTypes = ADJUSTMENT_TYPES.filter((t) => t !== 'CORRECTION' || can.admin);
   const run = useMutation({
@@ -160,16 +147,9 @@ export function AdjustmentDialog({ open, onOpenChange, preset }: { open: boolean
 
 export function PolicyDialog({ row, onOpenChange }: { row: InventoryRowDto | null; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
-  const [safety, setSafety] = React.useState('');
-  const [target, setTarget] = React.useState('');
+  const [safety, setSafety] = React.useState(() => (row ? formatQuantity(row.safetyStock, row.material.scale, { grouping: false }) : ''));
+  const [target, setTarget] = React.useState(() => (row ? formatQuantity(row.targetStock, row.material.scale, { grouping: false }) : ''));
   const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (row) {
-      setSafety(formatQuantity(row.safetyStock, row.material.scale, { grouping: false }));
-      setTarget(formatQuantity(row.targetStock, row.material.scale, { grouping: false }));
-      setError(null);
-    }
-  }, [row]);
   const run = useMutation({
     mutationFn: (body: unknown) => api<InventoryRowDto>(`/inventory/${row!.id}/policy`, { method: 'PUT', body }),
     onSuccess: () => {

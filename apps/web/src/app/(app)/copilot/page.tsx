@@ -46,10 +46,8 @@ function CopilotInner() {
   const context = Object.fromEntries(['alertId', 'transferId', 'materialId', 'warehouseId'].map((k) => [k, params.get(k) ?? undefined]).filter(([, v]) => v));
   const history = useQuery({ queryKey: ['ai-runs'], queryFn: () => api<{ items: AgentRunSummaryDto[] }>('/ai/runs', { query: { limit: 40 } }).then((r) => r.items), refetchInterval: 10_000 });
   const linkedRun = useQuery({ queryKey: ['ai-run', runParam], queryFn: () => api<AgentRunDto>(`/ai/runs/${runParam}`), enabled: !!runParam });
-  const [threadId, setThreadId] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (linkedRun.data) setThreadId(linkedRun.data.threadId);
-  }, [linkedRun.data]);
+  const [chosenThread, setThreadId] = React.useState<string | null | undefined>(undefined);
+  const threadId = chosenThread !== undefined ? chosenThread : (linkedRun.data?.threadId ?? null);
   const thread = useQuery({
     queryKey: ['ai-runs', 'thread', threadId],
     queryFn: () => api<{ items: AgentRunSummaryDto[] }>('/ai/runs', { query: { threadId: threadId!, limit: 20 } }).then((r) => r.items),

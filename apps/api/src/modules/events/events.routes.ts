@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { permissions, warehouseScope } from '@veyra/domain';
-import { ApiRouter } from '../../platform/http/router.js';
+import { type ApiRouter } from '../../platform/http/router.js';
 import { errorHandler, notFoundHandler, requestId } from '../../platform/http/middleware.js';
 import { AppError, forbidden } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';

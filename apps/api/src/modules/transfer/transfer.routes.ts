@@ -7,7 +7,7 @@ import {
   type TransferAction,
 } from '@veyra/contracts';
 import { getTransferWorkflow, CURRENT_TRANSFER_WORKFLOW_VERSION } from '@veyra/domain';
-import { ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
+import { type ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
 import { createTransfer, executeTransferAction } from './transfer.commands.js';
 import { exportTransfersCsv, getVisibleTransfer, listTransfers, toTransferDto, transferAudit, transferTimeline } from './transfer.queries.js';
 import { Movement, type MovementDoc } from '../inventory/inventory.models.js';
@@ -39,7 +39,7 @@ export function transferRoutes(api: ApiRouter): void {
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="veyra-transfers-${new Date().toISOString().slice(0, 10)}.csv"`);
       res.setHeader('Cache-Control', 'private, no-store');
-      res.send(`﻿${csv}`);
+      res.send(`\uFEFF${csv}`);
     },
   });
   api.route({

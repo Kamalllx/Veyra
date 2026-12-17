@@ -54,7 +54,7 @@ export function originGuard(allowedOrigins: string[]) {
     const origin = req.header('origin');
     if (!origin) return next(); // non-browser clients; CSRF token + session still required
     const host = req.header('x-forwarded-host') ?? req.header('host');
-    let sameHost = false;
+    let sameHost: boolean;
     try {
       sameHost = new URL(origin).host === host;
     } catch {

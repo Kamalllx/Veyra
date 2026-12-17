@@ -14,7 +14,7 @@ import {
 } from '@veyra/contracts';
 import { classifyHealth, permissions } from '@veyra/domain';
 import { planNetwork } from '@veyra/optimization';
-import { ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
+import { type ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
 import { forbidden, notFound } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';
 import { oid } from '../../platform/pagination.js';

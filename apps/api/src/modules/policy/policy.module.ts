@@ -7,7 +7,7 @@ import {
   type PolicyDto,
 } from '@veyra/contracts';
 import { permissions } from '@veyra/domain';
-import { ApiRouter } from '../../platform/http/router.js';
+import { type ApiRouter } from '../../platform/http/router.js';
 import { forbidden, versionConflict } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';
 import { recordEvents } from '../../platform/outbox.js';

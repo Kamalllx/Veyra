@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Controller, useFieldArray, useForm } from 'react-hook-form';
+import { Controller, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Info, Plus, Send, Trash2 } from 'lucide-react';
 import { PRIORITIES, formatQuantity, parseQuantity, type InventoryRowDto, type MaterialDto, type Priority, type TransferDto } from '@veyra/contracts';
@@ -101,9 +101,9 @@ function NewTransferInner() {
     },
   });
   const lines = useFieldArray({ control: form.control, name: 'lines' });
-  const source = form.watch('sourceWarehouseId');
-  const destination = form.watch('destinationWarehouseId');
-  const watchedLines = form.watch('lines');
+  const source = useWatch({ control: form.control, name: 'sourceWarehouseId' });
+  const destination = useWatch({ control: form.control, name: 'destinationWarehouseId' });
+  const watchedLines = useWatch({ control: form.control, name: 'lines' });
 
   React.useEffect(() => {
     if (prefillMaterial.data && !form.getValues('lines.0.material')) form.setValue('lines.0.material', prefillMaterial.data);

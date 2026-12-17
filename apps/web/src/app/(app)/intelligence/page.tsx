@@ -92,9 +92,6 @@ function RadarInner() {
   });
   const items = alerts.data?.items ?? [];
   const current = items.find((a) => a.id === selected) ?? items.find((a) => a.material) ?? null;
-  React.useEffect(() => {
-    if (!selected && current) setSelected(current.id);
-  }, [current, selected]);
 
   return (
     <>

@@ -8,7 +8,7 @@ import {
 } from '@veyra/contracts';
 import { canReadWarehouse, warehouseScope } from '@veyra/domain';
 import type { Types } from 'mongoose';
-import { ApiRouter } from '../../platform/http/router.js';
+import { type ApiRouter } from '../../platform/http/router.js';
 import { forbidden, notFound } from '../../platform/errors.js';
 import { cursorFrom, decodeCursor, keysetFilter, oid } from '../../platform/pagination.js';
 import type { RequestContext } from '../../platform/request-context.js';

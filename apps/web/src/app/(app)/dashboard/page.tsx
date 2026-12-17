@@ -29,12 +29,8 @@ export default function DashboardPage() {
     refetchInterval: 30_000,
   });
   const materials = useMaterials(undefined, { limit: 100 });
-  const [materialId, setMaterialId] = React.useState<string | undefined>();
-  React.useEffect(() => {
-    if (!materialId && materials.data?.items.length) {
-      setMaterialId(materials.data.items.find((m) => m.sku === 'BRG-6205')?.id ?? materials.data.items[0]!.id);
-    }
-  }, [materials.data, materialId]);
+  const [pickedMaterial, setMaterialId] = React.useState<string | undefined>();
+  const materialId = pickedMaterial ?? materials.data?.items.find((m) => m.sku === 'BRG-6205')?.id ?? materials.data?.items[0]?.id;
 
   const k = dashboard.data?.kpis;
   const w = dashboard.data?.window;

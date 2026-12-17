@@ -1,6 +1,6 @@
 import { auditListQuerySchema, type AuditEventDto } from '@veyra/contracts';
 import { permissions, warehouseScope } from '@veyra/domain';
-import { ApiRouter } from '../../platform/http/router.js';
+import { type ApiRouter } from '../../platform/http/router.js';
 import { AuditEvent, type AuditDoc } from '../../platform/audit.js';
 import { forbidden } from '../../platform/errors.js';
 import { cursorFrom, decodeCursor, keysetFilter, oid } from '../../platform/pagination.js';
@@ -87,7 +87,7 @@ export function auditRoutes(api: ApiRouter): void {
       }
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');
       res.setHeader('Content-Disposition', `attachment; filename="veyra-audit-${new Date().toISOString().slice(0, 10)}.csv"`);
-      res.send(`﻿${lines.join('\r\n')}`);
+      res.send(`\uFEFF${lines.join('\r\n')}`);
     },
   });
 }

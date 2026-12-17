@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/test-results
+**/playwright-report
+**/cdk.out
+.dev-mongo
+.git
+docs/screenshots
+**/*.log
+.env
+.env.*
+!.env.example

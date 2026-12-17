@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -37,12 +37,10 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: { open: boole
   const qc = useQueryClient();
   const [error, setError] = React.useState<string | null>(null);
   const editing = !!warehouse;
-  const form = useForm<FormValues>({ resolver: zodResolver(formSchema) });
-
-  React.useEffect(() => {
-    if (!open) return;
-    setError(null);
-    form.reset({
+  // Mounted only while open, so default values are computed once per opening.
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
       code: warehouse?.code ?? '',
       name: warehouse?.name ?? '',
       type: warehouse?.type ?? 'REGIONAL',
@@ -57,8 +55,8 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: { open: boole
       contactName: warehouse?.contactName ?? '',
       contactEmail: warehouse?.contactEmail ?? '',
       notes: warehouse?.notes ?? '',
-    });
-  }, [open, warehouse, form]);
+    },
+  });
 
   const save = useMutation({
     mutationFn: (v: FormValues) => {
@@ -86,7 +84,8 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: { open: boole
   });
 
   const errs = form.formState.errors;
-  const caps = form.watch('capabilities') ?? [];
+  const caps = useWatch({ control: form.control, name: 'capabilities' }) ?? [];
+  const type = useWatch({ control: form.control, name: 'type' });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,7 +102,7 @@ export function WarehouseDialog({ open, onOpenChange, warehouse }: { open: boole
             <Input id="w-name" aria-invalid={!!errs.name} {...form.register('name')} />
           </Field>
           <Field label="Type" htmlFor="w-type">
-            <Select value={form.watch('type')} onValueChange={(v) => form.setValue('type', v as FormValues['type'])}>
+            <Select value={type} onValueChange={(v) => form.setValue('type', v as FormValues['type'])}>
               <SelectTrigger id="w-type">
                 <SelectValue />
               </SelectTrigger>

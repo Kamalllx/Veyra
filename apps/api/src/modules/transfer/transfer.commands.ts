@@ -470,8 +470,6 @@ const resolve: Handler<'resolve'> = async ({ ctx, transfer: t, input }) => {
 const complete: Handler<'complete'> = async ({ ctx, session, transfer: t, input }) => {
   const reservations = await Reservation.find({ orgId: t.orgId, transferId: t._id, status: 'ACTIVE' }).session(session).lean();
   const byLine = new Map(reservations.map((r) => [r.lineId, r]));
-  const materials = await Material.find({ _id: { $in: t.materialIds } }).session(session).lean<MaterialDoc[]>();
-  const matById = new Map(materials.map((m) => [m._id.toString(), m]));
   const movements: MovementInput[] = [];
   const summary: { lineId: string; sku: string; materialId: string; lotKey: string; dispatched: number; accepted: number; variance: number }[] = [];
 

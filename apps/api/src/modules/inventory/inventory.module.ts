@@ -12,7 +12,7 @@ import {
   type MovementDto,
 } from '@veyra/contracts';
 import { canReadWarehouse, classifyHealth, permissions, warehouseScope } from '@veyra/domain';
-import { ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
+import { type ApiRouter, idParams, markReplay } from '../../platform/http/router.js';
 import { AppError, conflict, forbidden, notFound, versionConflict } from '../../platform/errors.js';
 import { recordAudit } from '../../platform/audit.js';
 import { recordEvents } from '../../platform/outbox.js';

@@ -83,7 +83,7 @@ export default function WarehousesPage() {
           ]}
         />
       </Section>
-      <WarehouseDialog open={open} onOpenChange={setOpen} />
+      {open && <WarehouseDialog open onOpenChange={setOpen} />}
     </>
   );
 }

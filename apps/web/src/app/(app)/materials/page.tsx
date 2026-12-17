@@ -35,12 +35,8 @@ interface Draft {
 function MaterialDialog({ open, onOpenChange, material }: { open: boolean; onOpenChange: (o: boolean) => void; material?: MaterialDto }) {
   const qc = useQueryClient();
   const editing = !!material;
-  const [d, setD] = React.useState<Draft | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (!open) return;
-    setError(null);
-    setD({
+  const [d, setD] = React.useState<Draft | null>(() => ({
       sku: material?.sku ?? '',
       name: material?.name ?? '',
       category: material?.category ?? 'Bearings',
@@ -52,8 +48,7 @@ function MaterialDialog({ open, onOpenChange, material }: { open: boolean; onOpe
       target: material ? formatQuantity(material.defaultTargetStock, material.scale, { grouping: false }) : '0',
       freightFactor: material ? String(material.freightFactorBp / 10_000) : '1',
       specs: material?.specifications ?? [],
-    });
-  }, [open, material]);
+  }));
 
   const save = useMutation({
     mutationFn: (body: unknown) => (editing ? api<MaterialDto>(`/materials/${material!.id}`, { method: 'PATCH', body }) : api<MaterialDto>('/materials', { method: 'POST', body })),
@@ -367,7 +362,7 @@ export default function MaterialsPage() {
           </div>
         )}
       </Section>
-      <MaterialDialog open={dialog.open} material={dialog.material} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} />
+      {dialog.open && <MaterialDialog open material={dialog.material} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} />}
       <MaterialSheet
         id={sheetId}
         onClose={() => setSheetId(null)}

@@ -1,0 +1,17 @@
+{
+  "app": "npx tsx bin/veyra.ts",
+  "watch": { "include": ["bin/**", "lib/**"] },
+  "context": {
+    "@aws-cdk/aws-iam:minimizePolicies": true,
+    "@aws-cdk/aws-ecs:arnFormatIncludesClusterName": true,
+    "@aws-cdk/core:target-partitions": ["aws"],
+    "veyra:region": "ap-south-1",
+    "veyra:githubRepo": "Kamalllx/Veyra",
+    "veyra:githubBranch": "main",
+    "veyra:bedrockModelId": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "veyra:bedrockRegion": "ap-south-1",
+    "veyra:imageTag": "latest",
+    "veyra:desiredCount": 1,
+    "veyra:alarmEmail": ""
+  }
+}

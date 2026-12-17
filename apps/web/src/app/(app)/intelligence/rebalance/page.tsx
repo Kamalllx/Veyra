@@ -31,22 +31,18 @@ function RebalanceInner() {
   const params = useSearchParams();
   const { can } = useAuth();
   const prefill = useMaterial(params.get('materialId') ?? undefined);
-  const [material, setMaterial] = React.useState<MaterialDto | null>(null);
+  const [pickedMaterial, setMaterial] = React.useState<MaterialDto | null>(null);
   const [destination, setDestination] = React.useState<string | undefined>(params.get('destinationWarehouseId') ?? undefined);
   const [quantity, setQuantity] = React.useState('');
   const [objective, setObjective] = React.useState<Objective>('COST');
   const [deadline, setDeadline] = React.useState('');
-  const [plan, setPlan] = React.useState<PlanDto | null>(null);
+  const [computedPlan, setPlan] = React.useState<PlanDto | null>(null);
   const [comparison, setComparison] = React.useState<PlanComparisonDto | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const autoRan = React.useRef(false);
   const existing = useQuery({ queryKey: ['plan', params.get('planId')], queryFn: () => api<PlanDto>(`/intelligence/plans/${params.get('planId')}`), enabled: !!params.get('planId') });
-  React.useEffect(() => {
-    if (existing.data) setPlan(existing.data);
-  }, [existing.data]);
-  React.useEffect(() => {
-    if (prefill.data && !material) setMaterial(prefill.data);
-  }, [prefill.data, material]);
+  const material = pickedMaterial ?? prefill.data ?? null;
+  const plan = computedPlan ?? existing.data ?? null;
 
   const body = () => {
     if (!material) throw new Error('Choose a material');
@@ -98,7 +94,7 @@ function RebalanceInner() {
       autoRan.current = true;
       submit('run');
     }
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+  });
 
   return (
     <>
@@ -167,7 +163,7 @@ function RebalanceInner() {
       )}
       {plan ? (
         <div className="grid gap-4 2xl:grid-cols-[1fr_420px]">
-          <PlanView plan={plan} onPropose={can.write ? (legs) => propose.mutate(legs) : undefined} proposing={propose.isPending} />
+          <PlanView key={plan.id} plan={plan} onPropose={can.write ? (legs) => propose.mutate(legs) : undefined} proposing={propose.isPending} />
           <Section title="Network view" className="h-fit">
             <NetworkMap materialId={plan.material.id} height={360} />
           </Section>

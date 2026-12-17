@@ -58,7 +58,7 @@ export function groundText(text: string, truth: Set<string>): GroundingResult {
   const masks: string[] = [];
   const masked = text.replace(IDENTIFIER, (m) => {
     masks.push(m);
-    return `\u0000${masks.length - 1}\u0000`;
+    return `\uE000${masks.length - 1}\uE001`;
   });
   const checked = masked.replace(NUMBER, (token) => {
     const norm = normalizeNumber(token);
@@ -69,6 +69,6 @@ export function groundText(text: string, truth: Set<string>): GroundingResult {
     ungrounded.push(token);
     return '‹unverified›';
   });
-  const restored = checked.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => masks[Number(i)] ?? '');
+  const restored = checked.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => masks[Number(i)] ?? '');
   return { text: restored, ungrounded };
 }

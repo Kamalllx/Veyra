@@ -31,10 +31,8 @@ export default function AnalyticsPage() {
   const [days, setDays] = React.useState('30');
   const data = useQuery({ queryKey: ['analytics', days], queryFn: () => api<AnalyticsDto>('/analytics', { query: { days } }) });
   const materials = useMaterials(undefined, { limit: 100 });
-  const [material, setMaterial] = React.useState<MaterialDto | null>(null);
-  React.useEffect(() => {
-    if (!material && materials.data?.items.length) setMaterial(materials.data.items.find((m) => m.sku === 'BRG-6205') ?? materials.data.items[0]!);
-  }, [materials.data, material]);
+  const [picked, setMaterial] = React.useState<MaterialDto | null>(null);
+  const material = picked ?? materials.data?.items.find((m) => m.sku === 'BRG-6205') ?? materials.data?.items[0] ?? null;
   const distribution = useQuery({
     queryKey: ['inventory', 'distribution', material?.id],
     queryFn: () => api<{ items: InventoryRowDto[] }>('/inventory', { query: { materialId: material!.id, limit: 200 } }).then((r) => r.items),

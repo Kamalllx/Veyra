@@ -28,21 +28,20 @@ function TransfersInner() {
   const filters: Filters = Object.fromEntries(['q', 'status', 'warehouseId', 'direction', 'priority', 'overdue', 'sort', 'order'].map((k) => [k, params.get(k) ?? undefined]));
   const [search, setSearch] = React.useState(filters.q ?? '');
   const debounced = useDebounced(search, 300);
-  const [cursors, setCursors] = React.useState<(string | undefined)[]>([undefined]);
+  const signature = params.toString();
+  const [pager, setPager] = React.useState<{ signature: string; cursors: (string | undefined)[] }>({ signature, cursors: [undefined] });
+  const cursors = pager.signature === signature ? pager.cursors : [undefined];
+  const setCursors = (fn: (c: (string | undefined)[]) => (string | undefined)[]) => setPager({ signature, cursors: fn(cursors) });
   const page = cursors.length - 1;
 
-  const setFilter = React.useCallback(
-    (patch: Partial<Filters>) => {
-      const next = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(patch)) {
-        if (v === undefined || v === '' || v === null) next.delete(k);
-        else next.set(k, v);
-      }
-      setCursors([undefined]);
-      router.replace(`${pathname}${next.toString() ? `?${next}` : ''}`, { scroll: false });
-    },
-    [params, pathname, router],
-  );
+  const setFilter = (patch: Partial<Filters>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === undefined || v === '' || v === null) next.delete(k);
+      else next.set(k, v);
+    }
+    router.replace(`${pathname}${next.toString() ? `?${next}` : ''}`, { scroll: false });
+  };
 
   React.useEffect(() => {
     if ((filters.q ?? '') !== debounced) setFilter({ q: debounced || undefined });
