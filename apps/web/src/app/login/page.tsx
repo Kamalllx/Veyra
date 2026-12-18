@@ -130,12 +130,12 @@ function LoginForm() {
         <p className="text-[18px] font-semibold text-white/85" suppressHydrationWarning>
           {date || ' '}
         </p>
-        <p className="text-[72px] leading-none font-bold tracking-[-0.04em] text-white/90 tabular-nums sm:text-[92px]" suppressHydrationWarning>
+        <p className="mt-1 text-[68px] leading-none font-bold tracking-[-0.04em] text-white/90 tabular-nums sm:text-[84px]" suppressHydrationWarning>
           {time || ' '}
         </p>
       </header>
 
-      <main className="mt-8 flex w-full max-w-2xl flex-col items-center gap-5 sm:mt-auto">
+      <main className="mt-9 flex w-full max-w-2xl flex-col items-center gap-5">
         <div className="flex flex-col items-center gap-3 animate-rise-in [animation-delay:120ms]">
           {selected ? (
             <span className="flex size-[72px] items-center justify-center rounded-full text-[24px] font-semibold shadow-[0_8px_30px_rgb(0_0_0/0.35),inset_0_1px_0_rgb(255_255_255/0.35)]" style={{ background: tintFor(selected, selectedIndex, accounts) }}>
