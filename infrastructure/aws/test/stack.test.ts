@@ -3,6 +3,7 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { VeyraStack } from '../lib/veyra-stack.js';
 import { VeyraCiStack } from '../lib/ci-stack.js';
+import { VeyraLiteStack } from '../lib/lite-stack.js';
 
 const env = { account: '123456789012', region: 'ap-south-1' };
 const app = new App();
@@ -70,5 +71,63 @@ describe('CI role', () => {
         Statement: [Match.objectLike({ Condition: Match.objectLike({ StringLike: { 'token.actions.githubusercontent.com:sub': ['repo:Kamalllx/Veyra:ref:refs/heads/main', 'repo:Kamalllx/Veyra:environment:production'] } }) })],
       }),
     });
+  });
+});
+
+describe('Veyra lite infrastructure (CloudFront mode)', () => {
+  const liteApp = new App();
+  const lite = new VeyraLiteStack(liteApp, 'LiteTest', { env, instanceType: 't3.small', parameterPrefix: '/veyra', cdn: true });
+  const l = Template.fromStack(lite);
+
+  it('accepts HTTP only from CloudFront origin-facing ranges and never opens SSH', () => {
+    const sgs = l.findResources('AWS::EC2::SecurityGroup');
+    const inline = Object.values(sgs).flatMap((r) => ((r as { Properties: { SecurityGroupIngress?: Record<string, unknown>[] } }).Properties.SecurityGroupIngress ?? []));
+    const standalone = Object.values(l.findResources('AWS::EC2::SecurityGroupIngress')).map((r) => (r as { Properties: Record<string, unknown> }).Properties);
+    const ingress = [...inline, ...standalone];
+    expect(ingress).toHaveLength(1);
+    expect(ingress[0]).toMatchObject({ FromPort: 80, ToPort: 80, IpProtocol: 'tcp' });
+    expect(ingress[0]).toHaveProperty('SourcePrefixListId');
+    expect(JSON.stringify(ingress)).not.toContain('"FromPort":22');
+  });
+
+  it('runs an IMDSv2-only instance with an encrypted root volume (covered by daily snapshots) and no NAT gateway', () => {
+    l.resourceCountIs('AWS::EC2::NatGateway', 0);
+    l.hasResourceProperties('AWS::EC2::LaunchTemplate', { LaunchTemplateData: Match.objectLike({ MetadataOptions: { HttpTokens: 'required' } }) });
+    l.hasResourceProperties('AWS::EC2::Instance', {
+      InstanceType: 't3.small',
+      BlockDeviceMappings: [Match.objectLike({ Ebs: Match.objectLike({ Encrypted: true, VolumeType: 'gp3', DeleteOnTermination: true }) })],
+    });
+  });
+
+  it('serves HTTPS through CloudFront without caching dynamic routes, and snapshots EBS daily', () => {
+    l.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https', CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad' }) }),
+    });
+    l.hasResourceProperties('AWS::DLM::LifecyclePolicy', { PolicyDetails: Match.objectLike({ Schedules: [Match.objectLike({ RetainRule: { Count: 7 } })] }) });
+  });
+
+  it('scopes the instance role to its own parameters and repositories', () => {
+    const policies = JSON.stringify(l.findResources('AWS::IAM::Policy'));
+    expect(policies).toContain('parameter/veyra/*');
+    expect(policies).not.toMatch(/"Action":"\*"/);
+    expect(policies).not.toMatch(/"Resource":"\*","Action":"ssm:GetParameter/);
+  });
+});
+
+describe('Veyra lite infrastructure (Caddy TLS mode, default)', () => {
+  const app2 = new App();
+  const l = Template.fromStack(new VeyraLiteStack(app2, 'LiteTls', { env, instanceType: 't3.small', parameterPrefix: '/veyra', cdn: false }));
+
+  it('exposes only 80/443 (Caddy) without SSH and creates no CloudFront distribution', () => {
+    l.resourceCountIs('AWS::CloudFront::Distribution', 0);
+    const sg = Object.values(l.findResources('AWS::EC2::SecurityGroup')).find((r) => JSON.stringify(r).includes('Caddy')) as { Properties: { SecurityGroupIngress: { FromPort: number; CidrIp: string }[] } };
+    expect(sg.Properties.SecurityGroupIngress.map((i) => i.FromPort).sort()).toEqual([443, 80].sort());
+    expect(sg.Properties.SecurityGroupIngress.every((i) => i.CidrIp === '0.0.0.0/0')).toBe(true);
+  });
+
+  it('publishes an sslip.io site address derived from the Elastic IP', () => {
+    const params = JSON.stringify(l.findResources('AWS::SSM::Parameter'));
+    expect(params).toContain('/veyra/lite/site-address');
+    expect(params).toContain('.sslip.io');
   });
 });

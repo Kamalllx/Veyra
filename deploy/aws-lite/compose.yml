@@ -1,0 +1,112 @@
+# Veyra lite production host (see infrastructure/aws/lib/lite-stack.ts and ADR 0015).
+# TLS: Caddy (Let's Encrypt) or CloudFront in front. Rendered on the EC2 instance by deploy/aws-lite/remote-deploy.sh; secrets come from SSM into
+# /opt/veyra/.env (root-only). Images are the same production images CI builds, pulled from ECR.
+name: veyra
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: ${LOG_GROUP}
+    tag: '{{.Name}}'
+
+x-api-env: &api-env
+  NODE_ENV: production
+  MONGODB_URI: mongodb://mongo:27017/veyra?replicaSet=rs0
+  LOG_LEVEL: info
+  INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+  ALLOWED_ORIGINS: ${PUBLIC_URL}
+  COOKIE_SECURE: 'true'
+  # CloudFront → web (Next.js rewrite) → api
+  TRUST_PROXY: '2'
+  EVENT_DELIVERY: local
+  AI_PROVIDER: ${AI_PROVIDER}
+  GROQ_API_KEY: ${GROQ_API_KEY}
+  GROQ_MODEL: ${GROQ_MODEL}
+  AWS_REGION: ${AWS_REGION}
+  SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD}
+  SEED_ALLOW_RESET: 'true'
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--wiredTigerCacheSizeGB', '0.25']
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "try { rs.status().ok } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    mem_limit: 640m
+    restart: unless-stopped
+    logging: *logging
+
+  api:
+    image: ${REGISTRY}/veyra-lite/api:${TAG}
+    environment:
+      <<: *api-env
+    depends_on:
+      mongo:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  worker:
+    image: ${REGISTRY}/veyra-lite/worker:${TAG}
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://api:4001
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      EVENT_DELIVERY: local
+      LOG_LEVEL: info
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 192m
+    restart: unless-stopped
+    logging: *logging
+
+  web:
+    image: ${REGISTRY}/veyra-lite/web:${TAG}
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *logging
+
+  # TLS termination with automatic Let's Encrypt certificates (SITE_ADDRESS = sslip.io host), or
+  # plain :80 behind CloudFront. flush_interval -1 keeps server-sent events streaming.
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - '80:80'
+      - '443:443'
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+    mem_limit: 96m
+    restart: unless-stopped
+    logging: *logging
+
+configs:
+  caddyfile:
+    content: |
+      ${SITE_ADDRESS} {
+        encode zstd gzip
+        reverse_proxy web:3000 {
+          flush_interval -1
+        }
+      }
+
+volumes:
+  mongo-data:
+  caddy-data:
+  caddy-config:

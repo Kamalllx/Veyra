@@ -84,7 +84,7 @@ export function MaterialCombobox({
           aria-controls={listId}
           aria-invalid={invalid}
           className={cn(
-            'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive',
+            'flex h-8 w-full items-center justify-between gap-2 rounded-[7px] bg-card px-2.5 text-left text-[13px] shadow-[0_0_0_0.5px_rgb(0_0_0/0.16),0_0.5px_1.5px_rgb(0_0_0/0.1)] outline-none focus-visible:ring-[3.5px] focus-visible:ring-primary/30 aria-invalid:ring-[3px] aria-invalid:ring-destructive/25 dark:bg-[#3a3a3e] dark:shadow-[0_0_0_0.5px_rgb(255_255_255/0.14),0_1px_2px_rgb(0_0_0/0.4)]',
             className,
           )}
         >
@@ -95,12 +95,14 @@ export function MaterialCombobox({
           ) : (
             <span className="text-muted-foreground/80">{placeholder}</span>
           )}
-          <ChevronsUpDown className="size-4 shrink-0 opacity-50" aria-hidden />
+          <span className="-mr-1 flex size-[18px] shrink-0 items-center justify-center rounded-[5px] bg-primary text-primary-foreground shadow-[inset_0_0.5px_0_rgb(255_255_255/0.3)]" aria-hidden>
+            <ChevronsUpDown className="size-3" strokeWidth={2.5} />
+          </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] p-0" align="start">
+      <PopoverContent className="w-[min(28rem,calc(100vw-2rem))] rounded-[12px] p-0" align="start">
         <Command shouldFilter={false} label="Materials">
-          <div className="flex items-center gap-2 border-b px-3">
+          <div className="flex items-center gap-2 border-b border-foreground/[0.08] px-3">
             <Search className="size-4 text-muted-foreground" aria-hidden />
             <Command.Input value={q} onValueChange={setQ} placeholder="Type to search…" className="h-10 flex-1 bg-transparent text-sm outline-none" />
           </div>
@@ -114,7 +116,7 @@ export function MaterialCombobox({
                   onChange(m);
                   setOpen(false);
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm data-[selected=true]:bg-muted"
+                className="flex cursor-default items-center gap-2 rounded-[6px] px-2 py-1.5 text-[13px] data-[selected=true]:bg-primary data-[selected=true]:text-primary-foreground [&[data-selected=true]_.text-muted-foreground]:text-primary-foreground/75"
               >
                 <Check className={cn('size-4', value?.id === m.id ? 'opacity-100' : 'opacity-0')} aria-hidden />
                 <span className="min-w-0 flex-1">

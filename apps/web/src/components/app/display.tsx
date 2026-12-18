@@ -28,18 +28,18 @@ import { errorMessage } from '@/lib/api';
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'transit' | 'primary';
 
 const TONES: Record<Tone, string> = {
-  neutral: 'bg-muted text-muted-foreground border-border',
-  info: 'bg-info/10 text-info border-info/20',
-  success: 'bg-success/10 text-success border-success/25',
-  warning: 'bg-warning/12 text-[color-mix(in_oklch,var(--warning)_80%,black)] dark:text-warning border-warning/30',
-  danger: 'bg-destructive/10 text-destructive border-destructive/25',
-  transit: 'bg-transit/10 text-transit border-transit/25',
-  primary: 'bg-primary/10 text-primary border-primary/25',
+  neutral: 'bg-foreground/[0.06] text-muted-foreground border-transparent',
+  info: 'bg-info/12 text-info border-transparent',
+  success: 'bg-success/12 text-success border-transparent',
+  warning: 'bg-warning/15 text-[color-mix(in_srgb,var(--warning)_78%,black)] dark:text-warning border-transparent',
+  danger: 'bg-destructive/12 text-destructive border-transparent',
+  transit: 'bg-transit/12 text-transit border-transparent',
+  primary: 'bg-primary/12 text-primary border-transparent',
 };
 
 export function Pill({ tone = 'neutral', icon: Icon, children, className }: { tone?: Tone; icon?: LucideIcon; children: React.ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap', TONES[tone], className)}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-[3px] text-[11.5px] leading-none font-medium whitespace-nowrap', TONES[tone], className)}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       {children}
     </span>
@@ -158,10 +158,10 @@ export function StockBar({ onHand, reserved, safety, target, className }: { onHa
 export function EmptyState({ icon: Icon = FileQuestion, title, description, action, className }: { icon?: LucideIcon; title: string; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn('flex flex-col items-center justify-center gap-2 px-6 py-12 text-center', className)}>
-      <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
-        <Icon className="size-5 text-muted-foreground" aria-hidden />
+      <div className="app-icon mb-2 flex size-12 items-center justify-center bg-[linear-gradient(180deg,#f2f2f6,#dcdce3)] dark:bg-[linear-gradient(180deg,#4a4a50,#2e2e33)]">
+        <Icon className="size-6 text-muted-foreground" aria-hidden />
       </div>
-      <p className="text-sm font-medium">{title}</p>
+      <p className="text-[14px] font-semibold">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -197,7 +197,7 @@ export function LoadingRows({ rows = 6, className }: { rows?: number; className?
 
 export function Callout({ tone = 'info', icon: Icon = Info, title, children, className }: { tone?: Tone; icon?: LucideIcon; title?: string; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('flex gap-3 rounded-lg border px-3.5 py-3 text-sm', TONES[tone], className)}>
+    <div className={cn('flex gap-3 rounded-xl border px-3.5 py-3 text-sm', TONES[tone], className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 space-y-0.5 text-foreground">
         {title && <p className="font-medium">{title}</p>}
@@ -209,12 +209,12 @@ export function Callout({ tone = 'info', icon: Icon = Info, title, children, cla
 
 export function Stat({ label, value, hint, tone, icon: Icon, href }: { label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: Tone; icon?: LucideIcon; href?: string }) {
   const body = (
-    <div className={cn('group flex h-full flex-col gap-1.5 rounded-xl border bg-card px-4 py-3.5 transition-colors', href && 'hover:border-primary/40 hover:bg-accent/30')}>
+    <div className={cn('group flex h-full flex-col gap-1.5 rounded-xl bg-card px-4 py-3.5 shadow-card transition-[box-shadow,transform] duration-300 ease-[var(--ease-out-quint)]', href && 'hover:-translate-y-0.5 hover:shadow-[0_0_0_0.5px_rgb(0_0_0/0.06),0_10px_28px_-8px_rgb(0_0_0/0.18)] active:translate-y-0 active:scale-[0.99]')}>
       <div className="flex items-start justify-between gap-2">
         <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
         {Icon && <Icon className={cn('size-4 shrink-0', tone === 'danger' ? 'text-destructive' : tone === 'warning' ? 'text-warning' : 'text-muted-foreground')} aria-hidden />}
       </div>
-      <div className="font-mono text-2xl font-semibold tabular tracking-tight">{value}</div>
+      <div className="text-[26px] leading-tight font-semibold tabular tracking-[-0.02em]">{value}</div>
       <div className="min-h-4 text-xs text-muted-foreground">{hint}</div>
     </div>
   );

@@ -625,7 +625,7 @@ export function RunCard({ run }: { run: AgentRunDto }) {
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground">{run.prompt}</div>
       </div>
       <div className="flex gap-3">
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar text-sidebar-primary">
+        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center app-icon rounded-full bg-[linear-gradient(135deg,#5e7bff_0%,#a855f7_55%,#ec4899_100%)] text-white">
           <Bot className="size-4" aria-hidden />
         </div>
         <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md border bg-card p-4">

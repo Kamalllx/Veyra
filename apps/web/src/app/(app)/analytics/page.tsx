@@ -81,7 +81,7 @@ export default function AnalyticsPage() {
           <Callout title="Read model freshness">
             {a.projection.source}. Last event applied {relativeTime(a.projection.lastEventAt)}; processed {relativeTime(a.projection.lastProcessedAt)}. If the worker is paused, trends lag while transactional screens stay exact.
           </Callout>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="stagger grid gap-4 xl:grid-cols-2">
             <Section title="Daily movement activity">
               <div className="h-72 p-3">
                 <ResponsiveContainer width="100%" height="100%">
@@ -141,7 +141,7 @@ export default function AnalyticsPage() {
               )}
             </div>
           </Section>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="stagger grid gap-4 xl:grid-cols-2">
             <Section title="Busiest lanes" description={`Completed transfers created in the last ${days} days`}>
               <DataTable
                 rows={a.laneVolumes}
@@ -169,7 +169,7 @@ export default function AnalyticsPage() {
               />
             </Section>
           </div>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="stagger grid gap-4 xl:grid-cols-2">
             <Section title="Recommendation performance" description="Measured outcomes of rebalancing proposals in this window">
               <dl className="grid grid-cols-3 gap-px bg-border">
                 {[

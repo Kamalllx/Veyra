@@ -67,7 +67,7 @@ export default function DashboardPage() {
       {dashboard.error ? (
         <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} />
       ) : (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
+        <div className="stagger grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
           <Stat label="Pending approvals" value={k?.pendingApprovals ?? '—'} icon={ClipboardCheck} href="/transfers?status=REQUESTED" hint="Awaiting source" />
           <Stat label="Active transfers" value={k?.activeTransfers ?? '—'} icon={ArrowLeftRight} href="/transfers?status=ACTIVE" />
           <Stat label="In transit" value={k?.inTransit ?? '—'} icon={Truck} href="/transfers?status=DISPATCHED" />
@@ -79,7 +79,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+      <div className="stagger mt-4 grid gap-4 xl:grid-cols-3">
         <Section
           className="xl:col-span-2"
           title="Warehouse network"

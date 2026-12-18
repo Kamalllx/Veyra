@@ -92,8 +92,8 @@ export function DataTable<T>({
     <div className={cn('relative w-full overflow-x-auto', className)}>
       <table className="w-full caption-bottom border-collapse text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="sticky top-0 z-[1] bg-muted/60 backdrop-blur">
-          <tr className="border-b">
+        <thead className="sticky top-0 z-[1] bg-card/85 backdrop-blur-xl">
+          <tr className="border-b border-foreground/[0.08]">
             {columns.map((c) => {
               const s = headerSort(c);
               const Icon = s?.order === 'asc' ? ArrowUp : s?.order === 'desc' ? ArrowDown : ArrowUpDown;
@@ -130,7 +130,7 @@ export function DataTable<T>({
             return (
               <tr
                 key={rowKey(row)}
-                className={cn('border-b last:border-0 transition-colors', clickable && 'cursor-pointer hover:bg-muted/50 focus-within:bg-muted/50')}
+                className={cn('border-0 transition-colors duration-150 even:bg-[var(--row-stripe)]', clickable && 'cursor-pointer hover:bg-primary/[0.07] focus-within:bg-primary/[0.07] active:bg-primary/[0.12]')}
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest('a,button,input,[role=menuitem]')) return;
                   if (onRowClick) onRowClick(row);

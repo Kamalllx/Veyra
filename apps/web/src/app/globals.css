@@ -3,75 +3,129 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Veyra design system — macOS-inspired.
+ * System colours follow Apple's palette (accessible variants where text sits on white), materials
+ * are translucent layers with backdrop blur, and motion uses critically damped curves.
+ */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(0.975 0.003 250);
-  --foreground: oklch(0.2 0.03 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 260);
-  --primary: oklch(0.52 0.09 190);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.95 0.006 250);
-  --secondary-foreground: oklch(0.25 0.03 260);
-  --muted: oklch(0.955 0.005 250);
-  --muted-foreground: oklch(0.5 0.02 258);
-  --accent: oklch(0.94 0.02 190);
-  --accent-foreground: oklch(0.32 0.06 195);
-  --destructive: oklch(0.55 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.55 0.13 150);
-  --warning: oklch(0.67 0.15 65);
-  --info: oklch(0.55 0.15 255);
-  --transit: oklch(0.52 0.16 285);
-  --border: oklch(0.91 0.006 255);
-  --input: oklch(0.88 0.008 255);
-  --ring: oklch(0.52 0.09 190);
-  --sidebar: oklch(0.2 0.035 262);
-  --sidebar-foreground: oklch(0.86 0.015 255);
-  --sidebar-muted: oklch(0.62 0.025 258);
-  --sidebar-accent: oklch(0.26 0.04 262);
-  --sidebar-border: oklch(0.29 0.035 262);
-  --sidebar-primary: oklch(0.74 0.11 185);
-  --chart-1: oklch(0.55 0.1 190);
-  --chart-2: oklch(0.55 0.12 255);
-  --chart-3: oklch(0.72 0.14 70);
-  --chart-4: oklch(0.6 0.17 20);
-  --chart-5: oklch(0.55 0.15 290);
+  --radius: 0.625rem;
+  --font-system: -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--font-inter), 'Segoe UI', system-ui, sans-serif;
+  --font-system-mono: 'SF Mono', ui-monospace, var(--font-jetbrains), Menlo, Consolas, monospace;
+
+  --background: #f5f5f7;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #007aff;
+  --primary-foreground: #ffffff;
+  --secondary: #e9e9ee;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f0f0f3;
+  --muted-foreground: #6e6e73;
+  --accent: #e5f0ff;
+  --accent-foreground: #0062cc;
+  --destructive: #e5342a;
+  --destructive-foreground: #ffffff;
+  --success: #1e9e4a;
+  --warning: #e08600;
+  --info: #5856d6;
+  --transit: #a442d6;
+  --border: #e3e3e8;
+  --input: #d2d2d7;
+  --ring: #007aff;
+  --sidebar: rgb(236 236 241 / 0.72);
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-muted: #8a8a8f;
+  --sidebar-accent: rgb(0 0 0 / 0.075);
+  --sidebar-border: rgb(0 0 0 / 0.08);
+  --sidebar-primary: #007aff;
+  --chart-1: #007aff;
+  --chart-2: #5856d6;
+  --chart-3: #ff9500;
+  --chart-4: #ff2d55;
+  --chart-5: #30b0c7;
+
+  /* Materials (Apple "vibrancy" approximations) */
+  --material-thin: rgb(255 255 255 / 0.58);
+  --material-regular: rgb(246 246 248 / 0.78);
+  --material-thick: rgb(250 250 252 / 0.9);
+  --material-menubar: rgb(246 246 248 / 0.62);
+  --material-border: rgb(0 0 0 / 0.09);
+  --material-highlight: rgb(255 255 255 / 0.7);
+  --window-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 22px 70px -12px rgb(0 0 0 / 0.35), 0 8px 24px -8px rgb(0 0 0 / 0.18);
+  --card-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.04), 0 2px 8px -2px rgb(0 0 0 / 0.04);
+  --row-stripe: rgb(0 0 0 / 0.022);
+  --wallpaper:
+    radial-gradient(60% 70% at 12% 18%, rgb(130 170 255 / 0.55), transparent 70%),
+    radial-gradient(55% 60% at 88% 12%, rgb(255 170 210 / 0.45), transparent 70%),
+    radial-gradient(70% 70% at 78% 92%, rgb(255 196 140 / 0.5), transparent 70%),
+    radial-gradient(60% 60% at 18% 95%, rgb(140 220 210 / 0.45), transparent 70%),
+    linear-gradient(135deg, #dfe6f7 0%, #efe4f2 45%, #f6e9dc 100%);
+
+  /* Motion: critically damped by default (Apple), a touch of overshoot only for momentum. */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 15.5%, 0.938 20.7%, 1.017 25.1%, 1.043 28.6%, 1.042 33.3%, 1.012 43.7%, 0.998 51.9%, 1.001 71.8%, 1);
+  --ease-smooth: linear(0, 0.0039, 0.0157, 0.0352, 0.0625 6.25%, 0.25 12.5%, 0.5625 18.75%, 0.7656 25%, 0.8789 31.25%, 0.9414 37.5%, 0.9756 43.75%, 0.9922 50%, 1);
 }
 
 .dark {
-  --background: oklch(0.17 0.02 262);
-  --foreground: oklch(0.93 0.01 255);
-  --card: oklch(0.21 0.025 262);
-  --card-foreground: oklch(0.93 0.01 255);
-  --popover: oklch(0.22 0.025 262);
-  --popover-foreground: oklch(0.93 0.01 255);
-  --primary: oklch(0.72 0.11 185);
-  --primary-foreground: oklch(0.18 0.03 260);
-  --secondary: oklch(0.26 0.025 262);
-  --secondary-foreground: oklch(0.9 0.01 255);
-  --muted: oklch(0.25 0.022 262);
-  --muted-foreground: oklch(0.68 0.02 258);
-  --accent: oklch(0.3 0.04 200);
-  --accent-foreground: oklch(0.88 0.06 185);
-  --destructive: oklch(0.65 0.2 25);
-  --success: oklch(0.7 0.14 150);
-  --warning: oklch(0.78 0.14 75);
-  --info: oklch(0.7 0.13 255);
-  --transit: oklch(0.7 0.14 285);
-  --border: oklch(0.3 0.025 262);
-  --input: oklch(0.34 0.025 262);
-  --ring: oklch(0.72 0.11 185);
-  --sidebar: oklch(0.14 0.02 262);
-  --sidebar-accent: oklch(0.21 0.03 262);
-  --sidebar-border: oklch(0.24 0.025 262);
+  --background: #1c1c1e;
+  --foreground: #f5f5f7;
+  --card: #2a2a2d;
+  --card-foreground: #f5f5f7;
+  --popover: #2c2c2f;
+  --popover-foreground: #f5f5f7;
+  --primary: #0a84ff;
+  --primary-foreground: #ffffff;
+  --secondary: #3a3a3e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #323236;
+  --muted-foreground: #98989f;
+  --accent: #0a2f5c;
+  --accent-foreground: #6ab0ff;
+  --destructive: #ff453a;
+  --success: #30d158;
+  --warning: #ff9f0a;
+  --info: #7d7aff;
+  --transit: #bf5af2;
+  --border: #38383c;
+  --input: #4a4a4f;
+  --ring: #0a84ff;
+  --sidebar: rgb(40 40 44 / 0.64);
+  --sidebar-foreground: #f2f2f7;
+  --sidebar-muted: #8e8e93;
+  --sidebar-accent: rgb(255 255 255 / 0.09);
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --sidebar-primary: #0a84ff;
+  --chart-1: #0a84ff;
+  --chart-2: #7d7aff;
+  --chart-3: #ff9f0a;
+  --chart-4: #ff375f;
+  --chart-5: #40c8e0;
+
+  --material-thin: rgb(44 44 48 / 0.55);
+  --material-regular: rgb(38 38 42 / 0.74);
+  --material-thick: rgb(34 34 38 / 0.88);
+  --material-menubar: rgb(28 28 32 / 0.55);
+  --material-border: rgb(255 255 255 / 0.1);
+  --material-highlight: rgb(255 255 255 / 0.08);
+  --window-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 22px 70px -12px rgb(0 0 0 / 0.75), 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  --card-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.3);
+  --row-stripe: rgb(255 255 255 / 0.025);
+  --wallpaper:
+    radial-gradient(60% 70% at 15% 15%, rgb(56 76 180 / 0.55), transparent 70%),
+    radial-gradient(55% 60% at 88% 10%, rgb(150 50 140 / 0.45), transparent 70%),
+    radial-gradient(70% 70% at 80% 95%, rgb(200 90 40 / 0.35), transparent 70%),
+    radial-gradient(60% 60% at 15% 95%, rgb(20 120 130 / 0.4), transparent 70%),
+    linear-gradient(135deg, #10162b 0%, #1d1430 50%, #24170f 100%);
 }
 
 @theme inline {
-  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-sans: var(--font-system);
+  --font-mono: var(--font-system-mono);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -106,10 +160,20 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 3px);
-  --radius-md: calc(var(--radius) - 1px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 3px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --shadow-card: var(--card-shadow);
+  --shadow-window: var(--window-shadow);
+  --ease-spring: var(--ease-spring);
+  --ease-out-quint: var(--ease-out-quint);
+  --animate-page-in: page-in 460ms var(--ease-out-quint) both;
+  --animate-materialize-in: materialize-in 220ms var(--ease-out-quint) both;
+  --animate-materialize-out: materialize-out 140ms ease-in both;
+  --animate-sheet-in: sheet-in 320ms var(--ease-out-quint) both;
+  --animate-rise-in: rise-in 520ms var(--ease-out-quint) both;
 }
 
 @layer base {
@@ -118,18 +182,251 @@
   }
   html {
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
   }
   body {
     @apply bg-background text-foreground;
-    font-feature-settings: 'ss01', 'cv01';
+    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.003em;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
   }
   ::selection {
-    background: color-mix(in oklch, var(--primary) 25%, transparent);
+    background: color-mix(in srgb, var(--primary) 28%, transparent);
   }
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* macOS overlay-style scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 22%, transparent) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--foreground) 38%, transparent);
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  .mac-wallpaper {
+    background: var(--wallpaper);
+    background-attachment: fixed;
+  }
+  .material-menubar {
+    background: var(--material-menubar);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+  }
+  .material-sidebar {
+    background: var(--sidebar);
+    backdrop-filter: blur(40px) saturate(170%);
+    -webkit-backdrop-filter: blur(40px) saturate(170%);
+  }
+  .material-regular {
+    background: var(--material-regular);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+  }
+  .material-thick {
+    background: var(--material-thick);
+    backdrop-filter: blur(40px) saturate(180%);
+    -webkit-backdrop-filter: blur(40px) saturate(180%);
+  }
+  .material-edge {
+    box-shadow:
+      inset 0 0.5px 0 var(--material-highlight),
+      0 0 0 0.5px var(--material-border),
+      0 12px 40px -8px rgb(0 0 0 / 0.28),
+      0 4px 12px -4px rgb(0 0 0 / 0.12);
+  }
+  .hairline-b {
+    box-shadow: inset 0 -0.5px 0 var(--sidebar-border);
+  }
+  /* Shimmering skeleton */
+  .skeleton-shimmer {
+    background: linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--muted) 55%, var(--card)) 45%, var(--muted) 90%);
+    background-size: 220% 100%;
+    animation: shimmer 1.4s var(--ease-smooth) infinite;
+  }
+  /* App-icon squircle used in the Dock and the sidebar */
+  .app-icon {
+    position: relative;
+    border-radius: 22.5%;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      inset 0 -1px 0 rgb(0 0 0 / 0.12),
+      0 1px 2px rgb(0 0 0 / 0.25),
+      0 4px 10px -2px rgb(0 0 0 / 0.25);
+  }
+  .app-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.28), transparent 52%);
+    pointer-events: none;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes materialize-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+@keyframes materialize-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(4px);
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+@keyframes spinner-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+@keyframes boot-progress {
+  0% {
+    transform: scaleX(0.02);
+  }
+  60% {
+    transform: scaleX(0.72);
+  }
+  100% {
+    transform: scaleX(0.94);
+  }
+}
+@keyframes login-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15%,
+  55% {
+    transform: translateX(-11px);
+  }
+  35%,
+  75% {
+    transform: translateX(11px);
+  }
+  90% {
+    transform: translateX(-4px);
+  }
+}
+@keyframes dock-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-14px);
+  }
+  55% {
+    transform: translateY(0);
+  }
+  72% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Staggered entrance for grids of cards (KPIs, sections) */
+.stagger > * {
+  animation: rise-in 560ms var(--ease-out-quint) both;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 200ms;
+}
+.stagger > *:nth-child(n + 7) {
+  animation-delay: 240ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -137,7 +434,32 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .skeleton-shimmer {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .material-menubar,
+  .material-sidebar,
+  .material-regular,
+  .material-thick {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--card);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: #a1a1a6;
+    --muted-foreground: #4a4a4f;
+  }
+  .material-edge {
+    box-shadow: 0 0 0 1px var(--foreground);
   }
 }
 
@@ -145,8 +467,45 @@
 .react-flow__attribution {
   display: none;
 }
+.react-flow__controls {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: var(--card-shadow) !important;
+}
 .react-flow__controls-button {
   background: var(--card) !important;
   border-color: var(--border) !important;
   color: var(--foreground) !important;
+}
+
+/* Sonner toasts styled as macOS notification banners */
+[data-sonner-toaster] [data-sonner-toast].mac-toast {
+  background: var(--material-thick);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: none;
+  border-radius: 16px;
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 0.5px var(--material-border),
+    0 10px 30px -6px rgb(0 0 0 / 0.25);
+  padding: 12px 14px;
+  font-size: 13px;
+}
+[data-sonner-toast].mac-toast [data-description] {
+  color: var(--muted-foreground);
+}
+[data-sonner-toast].mac-toast[data-type='success'] [data-icon] {
+  color: var(--success);
+}
+[data-sonner-toast].mac-toast[data-type='error'] [data-icon] {
+  color: var(--destructive);
+}
+[data-sonner-toast].mac-toast[data-type='warning'] [data-icon] {
+  color: var(--warning);
+}
+[data-sonner-toast].mac-toast [data-close-button] {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--muted-foreground);
 }

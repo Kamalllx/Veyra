@@ -26,7 +26,7 @@ function WarehouseNode({ data }: NodeProps<Node<NodeData>>) {
   return (
     <div
       className={cn(
-        'min-w-[118px] rounded-lg border bg-card px-2.5 py-2 text-left shadow-sm ring-2 ring-offset-1 ring-offset-background',
+        'material-thick min-w-[124px] rounded-[12px] px-3 py-2 text-left shadow-[0_0_0_0.5px_var(--material-border),0_6px_18px_-6px_rgb(0_0_0/0.25)] ring-2 ring-offset-2 ring-offset-transparent transition-transform duration-300 ease-[var(--ease-out-quint)] hover:-translate-y-0.5',
         health ? HEALTH_RING[health] : 'ring-transparent',
         data.status === 'ARCHIVED' && 'opacity-50',
       )}
@@ -34,12 +34,12 @@ function WarehouseNode({ data }: NodeProps<Node<NodeData>>) {
       <Handle type="target" position={Position.Left} className="!size-1.5 !border-0 !bg-muted-foreground/40" />
       <Handle type="source" position={Position.Right} className="!size-1.5 !border-0 !bg-muted-foreground/40" />
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[12px] font-semibold">{data.code}</span>
-        {data.openAlerts > 0 && <span className="rounded bg-destructive/10 px-1 font-mono text-[10px] text-destructive">{data.openAlerts}</span>}
+        <span className="text-[12.5px] font-semibold tracking-tight">{data.code}</span>
+        {data.openAlerts > 0 && <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9.5px] font-semibold text-white">{data.openAlerts}</span>}
       </div>
       <div className="text-[10.5px] text-muted-foreground">{data.city}</div>
       {data.stock && (
-        <div className="mt-1 font-mono text-[11px] tabular">
+        <div className="mt-1 text-[11.5px] font-medium tabular">
           {formatQuantity(data.stock.available, data.scale)} <span className="text-muted-foreground">/ {formatQuantity(data.stock.targetStock, data.scale)}</span>
         </div>
       )}
@@ -150,7 +150,7 @@ export function NetworkMap({ materialId, height = 380 }: { materialId?: string; 
         </ReactFlow>
       </div>
       <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-2 text-[11px]">
-        <span className="pointer-events-auto flex items-center gap-3 rounded-md border bg-card/95 px-2 py-1 shadow-xs">
+        <span className="material-thick material-edge pointer-events-auto flex items-center gap-3 rounded-full px-3 py-1.5">
           <span className="flex items-center gap-1">
             <span className="h-0.5 w-4 bg-transit" /> In flight ({transit})
           </span>

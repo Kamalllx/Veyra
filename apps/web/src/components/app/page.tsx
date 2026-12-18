@@ -17,15 +17,15 @@ export function PageHeader({
   meta?: React.ReactNode;
 }) {
   return (
-    <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0 space-y-1">
         {crumbs && crumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[12px] font-medium text-muted-foreground">
             {crumbs.map((c, i) => (
               <React.Fragment key={`${c.label}-${i}`}>
                 {i > 0 && <ChevronRight className="size-3" aria-hidden />}
                 {c.href ? (
-                  <Link href={c.href} className="hover:text-foreground">
+                  <Link href={c.href} className="transition-colors hover:text-primary">
                     {c.label}
                   </Link>
                 ) : (
@@ -35,8 +35,8 @@ export function PageHeader({
             ))}
           </nav>
         )}
-        <h1 className="text-xl font-semibold tracking-tight text-balance">{title}</h1>
-        {description && <p className="max-w-3xl text-sm text-muted-foreground">{description}</p>}
+        <h1 className="text-[26px] leading-[1.15] font-bold tracking-[-0.022em] text-balance">{title}</h1>
+        {description && <p className="max-w-3xl text-[13.5px] leading-relaxed text-muted-foreground">{description}</p>}
         {meta && <div className="flex flex-wrap items-center gap-2 pt-1">{meta}</div>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -46,11 +46,11 @@ export function PageHeader({
 
 export function Section({ title, description, actions, children, className }: { title?: string; description?: string; actions?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-xl border bg-card', className)}>
+    <section className={cn('rounded-xl bg-card shadow-card', className)}>
       {(title || actions) && (
-        <div className="flex flex-col gap-2 border-b px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="flex flex-col gap-2 border-b border-foreground/[0.06] px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-semibold">{title}</h2>}
+            {title && <h2 className="text-[13.5px] font-semibold">{title}</h2>}
             {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

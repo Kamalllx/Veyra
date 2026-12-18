@@ -17,3 +17,6 @@ test-results/
 next-env.d.ts
 .dev-api.log
 .dev-web.log
+
+# CDK lookup cache (contains the AWS account id)
+infrastructure/aws/cdk.context.json

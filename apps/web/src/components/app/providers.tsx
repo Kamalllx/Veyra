@@ -25,11 +25,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         <TooltipProvider>
           {children}
-          <Toaster position="bottom-right" richColors closeButton toastOptions={{ classNames: { toast: 'text-sm' } }} />
+          <Toaster position="top-right" offset={44} gap={10} closeButton toastOptions={{ classNames: { toast: 'mac-toast' } }} />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

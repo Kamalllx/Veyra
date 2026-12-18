@@ -218,7 +218,7 @@ function CopilotInner() {
             )}
             {!threadId ? (
               <div className="mx-auto max-w-2xl py-8 text-center">
-                <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-sidebar text-sidebar-primary">
+                <div className="mx-auto mb-3 flex size-11 items-center justify-center app-icon rounded-full bg-[linear-gradient(135deg,#5e7bff_0%,#a855f7_55%,#ec4899_100%)] text-white">
                   <Bot className="size-5" />
                 </div>
                 <h2 className="text-lg font-semibold">How can I help with operations?</h2>
