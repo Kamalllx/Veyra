@@ -1,6 +1,6 @@
 # API
 
-- Interactive explorer: `GET /api/docs` (Swagger UI) · machine-readable: `GET /api/openapi.json` · snapshot: [`openapi.json`](openapi.json) (66 operations)
+- Interactive explorer: `GET /api/docs` (Swagger UI) · machine-readable: `GET /api/openapi.json` · snapshot: [`openapi.json`](openapi.json) (70 operations)
 - Base path `/api/v1`. JSON only. Quantities are integers in the material's base unit (`10^-scale` of its UOM); money is integer paise.
 
 ## Conventions

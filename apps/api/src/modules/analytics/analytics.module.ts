@@ -192,7 +192,7 @@ const traceQuery = z.object({
   cursor: z.string().max(200).optional(),
 });
 
-async function traceability(ctx: RequestContext, q: z.infer<typeof traceQuery>) {
+export async function traceability(ctx: RequestContext, q: z.infer<typeof traceQuery>) {
   const material = await Material.findOne({ _id: oid(q.materialId), orgId: oid(ctx.actor.orgId) }).lean<MaterialDoc>();
   if (!material) throw notFound('Material');
   if (q.warehouseId && !canReadWarehouse(ctx.actor, q.warehouseId)) throw forbidden('You cannot view this warehouse ledger');

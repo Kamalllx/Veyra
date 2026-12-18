@@ -78,7 +78,7 @@ docker compose run --rm api node dist/seed.js --reset
 open http://localhost:3000
 ```
 
-Ports are configurable (`WEB_PORT`, `API_PORT`, `MONGO_PORT`). The copilot uses Amazon Bedrock when AWS credentials are available to the API container (see the commented volume in `docker-compose.yml`); otherwise set `AI_PROVIDER=disabled` and everything else works.
+Ports are configurable (`WEB_PORT`, `API_PORT`, `MONGO_PORT`). The copilot uses Amazon Bedrock when AWS credentials with model access are available to the API container (see the commented volume in `docker-compose.yml`). For local development without Bedrock, install [Ollama](https://ollama.com), `ollama pull qwen3.5:9b`, and put `AI_PROVIDER=ollama` in `.env` before `docker compose up` — runs are then labelled *Local model (Ollama)*. With `AI_PROVIDER=disabled` everything except the copilot works.
 
 ### Option B — Dev servers (hot reload)
 
@@ -151,20 +151,22 @@ All 22 screens: sign-in · control tower · warehouses · warehouse detail · ma
 
 ## AI orchestration
 
-Supervisor → specialist (Inventory Intelligence · Optimization · Transfer Planning · Exception Investigation · Operations Copilot) → forced structured presentation → deterministic validation. Tools: `find_materials`, `list_warehouses`, `get_inventory_snapshot`, `list_active_transfers`, `get_transfer_timeline`, `get_shortage_alerts`, `simulate_rebalance`, `simulate_transfer`, `compare_transfer_options`, `get_transfer_policy`, `prepare_transfer_proposal`, `list_discrepancies`, `get_operations_overview`, `get_agent_run`.
+Supervisor → specialist (Inventory Intelligence · Optimization · Transfer Planning · Exception Investigation · Traceability · Task Desk · Operations Copilot) → forced structured presentation → deterministic validation. 19 tools, including `query_records` (typed natural-language → database query, always scoped), `trace_material` (chain of custody) and three **draft** tools: `draft_transfer_request`, `draft_stock_adjustment` (e.g. damaged goods), `draft_transfer_action` (approve, dispatch, receive with damaged/short units, resolve, complete…).
 
-Guarantees: tools run with the user's own warehouse scope and cannot approve, dispatch, receive, complete, cancel or adjust anything; quantities in proposals come from the stored deterministic plan; a person confirms; the source manager still approves. Numbers the model writes that are not in the evidence are redacted. If Bedrock is unreachable the run fails visibly and the radar, optimiser, simulator and manual workflow keep working. Details: [docs/architecture/agent-orchestration.md](docs/architecture/agent-orchestration.md).
+**Ask it to do things, approve in the chat.** A draft never changes data: it appears as an approval card with an impact preview (before → after, safety-stock warnings) and is routed by the platform's own permission rules — to you if you may do it, otherwise to the people who may (e.g. an operator's damage report goes to the Pune manager; write-offs above 20 % of on-hand go to an admin; transfer steps follow the workflow). Approving runs the normal command **as the approver**, with the same validation, transaction, ledger, audit and idempotency as the manual screens; stale drafts fail safely. Pending approvals show in an inbox and a sidebar badge.
+
+**See how every answer was built.** Each run shows the routing decision and, per tool, the parameters the model chose and the exact database operations executed (captured at the driver, including the server-added organisation/warehouse scope), plus the records and fields returned. Numbers the model writes that are not in the evidence, the prompt or tool parameters are redacted; headlines that claim a pending draft already happened are corrected. Details: [docs/architecture/agent-orchestration.md](docs/architecture/agent-orchestration.md), [ADR 0014](docs/adr/0014-copilot-actions-and-query-transparency.md).
 
 ## Testing and results
 
 ```bash
 pnpm lint && pnpm typecheck     # ESLint (0 warnings) + strict TypeScript across all workspaces
-pnpm test                       # 138 automated tests (integration tests use a real MongoDB replica set)
+pnpm test                       # 155 automated tests (integration tests use a real MongoDB replica set)
 pnpm test:e2e                   # Playwright against a running, freshly seeded stack
 pnpm --filter @veyra/api bench  # latency benchmark (10k transfers)
 ```
 
-Results on 2026-12-18: **138/138 automated tests passed** (contracts 13, domain 22, optimization 16, AI orchestration 11, worker 4, infrastructure 8, API integration 64 incl. 8 concurrency and 13 AI-evaluation scenarios); **2/2 E2E flows passed** against both the dev servers and the production Docker Compose stack. Benchmark: list/inventory/optimiser p95 ≤ 17 ms, search and dashboard p95 ≤ 60 ms, transactional commands p50 12–16 ms (in-process, no network). See [docs/TESTING.md](docs/TESTING.md) and [docs/benchmarks](docs/benchmarks/README.md).
+Results on 2026-12-18: **155/155 automated tests passed** (contracts 13, domain 22, optimization 16, AI orchestration 14, worker 4, infrastructure 8, API integration 78 incl. 8 concurrency, 13 AI-evaluation scenarios and 14 copilot-action tests); **2/2 E2E flows passed** against both the dev servers and the production Docker Compose stack. Benchmark: list/inventory/optimiser p95 ≤ 17 ms, search and dashboard p95 ≤ 60 ms, transactional commands p50 12–16 ms (in-process, no network). See [docs/TESTING.md](docs/TESTING.md) and [docs/benchmarks](docs/benchmarks/README.md).
 
 AI evaluation uses deterministic scripted model turns against the real tools and database — it verifies the safety envelope, not live model quality.
 

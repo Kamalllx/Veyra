@@ -23,8 +23,10 @@ import { Alert } from '../intelligence/intelligence.models.js';
 import { Transfer } from '../transfer/transfer.models.js';
 import { Material } from '../catalog/material.models.js';
 import { Warehouse } from '../warehouse/warehouse.models.js';
+import { installDataAccessCapture } from '../../platform/data-access.js';
 import { AgentRun, type AgentRunDoc } from './ai.models.js';
 import { buildToolRegistry, type AgentToolContext } from './ai.tools.js';
+import { actionRoutes, expireDrafts } from './ai.actions.js';
 
 /** Removes emails, phone numbers and credential-looking tokens before storage or inference. */
 export function redactSensitive(text: string): string {
@@ -36,7 +38,7 @@ export function redactSensitive(text: string): string {
 }
 
 export interface ProviderStatus {
-  provider: 'bedrock' | 'disabled';
+  provider: 'bedrock' | 'ollama' | 'disabled';
   modelId: string | null;
   region: string | null;
   lastSuccessAt: string | null;
@@ -45,12 +47,14 @@ export interface ProviderStatus {
 
 export interface AiServiceOptions {
   provider: ModelProvider | null;
-  providerName: 'bedrock' | 'disabled';
+  providerName: 'bedrock' | 'ollama' | 'disabled';
   region: string | null;
   runsPerMinute: number;
   dashboard: (ctx: RequestContext) => Promise<unknown>;
   /** Tests may run orchestration inline to make assertions deterministic. */
   inline?: boolean;
+  /** Floor for the per-run time budget (local models need longer than the policy default). */
+  minRunTimeoutSeconds?: number;
 }
 
 export function createBedrockProvider(cfg: { region: string; modelId: string; timeoutMs: number }): ModelProvider {
@@ -70,6 +74,7 @@ function toRunDto(r: AgentRunDoc): AgentRunDto {
     answer: r.answer,
     proposalIds: r.proposalIds.map(String),
     planIds: r.planIds.map(String),
+    actionIds: (r.actionIds ?? []).map(String),
     groundingIssues: r.groundingIssues,
     usage: r.usage,
     provider: r.provider,
@@ -91,6 +96,7 @@ const toSummary = (r: AgentRunDoc): AgentRunSummaryDto => ({
   intent: r.intent,
   headline: r.answer?.headline,
   proposalCount: r.proposalIds.length,
+  actionCount: r.actionIds?.length ?? 0,
   toolCalls: r.usage?.toolCalls ?? 0,
   durationMs: r.durationMs,
   createdAt: r.createdAt.toISOString(),
@@ -102,6 +108,7 @@ export class AiService {
   private readonly inFlight = new Set<Promise<void>>();
 
   constructor(private readonly opts: AiServiceOptions) {
+    installDataAccessCapture();
     this.registry = buildToolRegistry();
     this.status = {
       provider: opts.providerName,
@@ -197,6 +204,7 @@ export class AiService {
       evidence: [],
       proposalIds: [],
       planIds: [],
+      actionIds: [],
       groundingIssues: [],
       usage: { inputTokens: 0, outputTokens: 0, modelCalls: 0, toolCalls: 0 },
       provider: this.opts.provider.name,
@@ -236,7 +244,7 @@ export class AiService {
     const result = await orchestrate({
       provider: this.opts.provider!,
       registry: this.registry,
-      budget: { maxModelCalls: budget.maxModelCalls, maxToolCalls: budget.maxToolCalls, timeoutMs: budget.runTimeoutSeconds * 1000, maxTokensPerCall: 1500, toolTimeoutMs: 15_000 },
+      budget: { maxModelCalls: budget.maxModelCalls, maxToolCalls: budget.maxToolCalls, timeoutMs: Math.max(budget.runTimeoutSeconds, this.opts.minRunTimeoutSeconds ?? 0) * 1000, maxTokensPerCall: 1500, toolTimeoutMs: 15_000 },
       ctx: agentCtx,
       input: { prompt: run.prompt, history, contextNote },
       observer: {
@@ -260,6 +268,7 @@ export class AiService {
           answer: result.answer,
           proposalIds: result.proposalIds.map(oid),
           planIds: result.planIds.map(oid),
+          actionIds: result.actionIds.map(oid),
           groundingIssues: result.groundingIssues,
           usage: result.usage,
           durationMs,
@@ -294,6 +303,11 @@ export class AiService {
     return res.modifiedCount;
   }
 
+  /** Marks pending action drafts past their approval window as expired. */
+  async expireActionDrafts(): Promise<number> {
+    return expireDrafts();
+  }
+
   async checkProvider(): Promise<ProviderStatus> {
     if (!this.opts.provider) return this.status;
     try {
@@ -312,6 +326,7 @@ export class AiService {
   }
 
   routes(api: ApiRouter): void {
+    actionRoutes(api);
     const limiter = rateLimit({
       windowMs: 60_000,
       limit: this.opts.runsPerMinute,

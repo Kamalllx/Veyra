@@ -19,12 +19,17 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(600),
 
-  AI_PROVIDER: z.enum(['bedrock', 'disabled']).default('bedrock'),
+  /** bedrock (production), ollama (local development inference) or disabled. */
+  AI_PROVIDER: z.enum(['bedrock', 'ollama', 'disabled']).default('bedrock'),
   AWS_REGION: z.string().default('ap-south-1'),
   BEDROCK_REGION: z.string().optional(),
   BEDROCK_MODEL_ID: z.string().default('global.anthropic.claude-haiku-4-5-20251001-v1:0'),
   BEDROCK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(25_000),
   AI_RUNS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  OLLAMA_BASE_URL: z.url().default('http://127.0.0.1:11434'),
+  OLLAMA_MODEL: z.string().default('qwen3.5:9b'),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(120_000),
+  OLLAMA_NUM_CTX: z.coerce.number().int().min(2048).max(131_072).default(16_384),
 
   EVENT_DELIVERY: z.enum(['local', 'sqs']).default('local'),
   LIVE_EVENTS: z.enum(['change-stream', 'poll']).default('change-stream'),

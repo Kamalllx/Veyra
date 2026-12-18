@@ -38,14 +38,19 @@ Seeded synthetic data; password for every demo account: `Veyra@Demo2026` (local/
 - Approve an `APPROVED` transfer's cancellation → reservation released exactly once.
 - Double-submit protection: the API returns `409` for a second completion (see E2E test).
 
-## 4. Operations Copilot
+## 4. Operations Copilot (Bedrock, or a local Ollama model in development)
 
-With Bedrock access configured: ask *"Find the most suitable warehouse to replenish Pune with BRG-6205"* → the run trace shows routing to the Optimization specialist, `find_materials → simulate_rebalance → prepare_transfer_proposal`, an answer citing evidence `[E3]`, a "figures verified" badge and a proposal card to confirm.
+1. Sign in as **pune.operator** → *Operations Copilot*: *"Report 4 damaged BRG-6205 bearings at Pune — cartons were crushed during unloading."* → an approval card appears: damage write-off, impact 80 → 76 on hand, a safety-stock warning, **Routed for approval** to the Pune manager or an admin (operators cannot post adjustments). Nothing has changed yet.
+2. Open **How this answer was built**: routing reason, then each tool with the parameters the model chose and the exact database operations it ran (including the warehouse-scope filter and the draft insert).
+3. Sign in as **pune.manager**: the sidebar shows an approvals badge. *Copilot → Approvals* → **Approve & execute** → the write-off is posted to the ledger as the manager (reference `COPILOT-…`), and appears in *Traceability* and the *Audit log*.
+4. As **pune.manager**: *"Raise a transfer request for 150 BRG-6205 from Bengaluru to Pune, high priority"* → a self-approvable card with BLR/PNQ impact → approve → `TR-…` is `REQUESTED`. Then *"Approve that transfer"* → routed to the **BLR manager** by the workflow.
+5. Questions: *"Trace BRG-6205 at Pune: where did the stock come from and who handled it?"* (Traceability specialist, `trace_material`) · *"How many transfers did each warehouse send in the last 30 days?"* (`query_records` with the compiled, scoped query shown in the evidence card).
+6. A large write-off (more than 20 % of on-hand) is routed to an admin even when a manager asks.
 
-Without Bedrock (default local setup) the copilot states that the provider is unavailable and links to the deterministic tools — it never fabricates an answer.
+Without any provider the copilot states that it is unavailable and links to the deterministic tools — it never fabricates an answer.
 
 ## 5. Behind the scenes
 
 - `/api/docs` — OpenAPI explorer generated from the request schemas.
 - *Settings → System* — outbox counts, dead letters with replay, AI provider status.
-- `pnpm test` — 138 automated tests; `pnpm test:e2e` — both flows above through the browser.
+- `pnpm test` — 155 automated tests; `pnpm test:e2e` — both flows above through the browser.

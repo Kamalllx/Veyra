@@ -16,3 +16,5 @@
 ## Evidence
 
 `packages/ai-orchestration/src/orchestrator.test.ts` (11 tests) and `apps/api/test/ai-evaluation.test.ts` (13 scenarios with real tools and database: golden path, ambiguity, scope, fabricated plans, prompt injection, hallucinated numbers, invalid inputs, unsupported goals, provider failure, expiry, duplicate confirmation, permissions, redaction). Results: `docs/benchmarks/ai-evaluation.json`. These use scripted model turns and are **not** evidence of live Bedrock quality.
+
+> Extended by [ADR 0014](0014-copilot-actions-and-query-transparency.md): the copilot may now *draft* actions that a person approves; drafts run through the unchanged commands as the approver.

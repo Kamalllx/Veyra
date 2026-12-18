@@ -2,6 +2,7 @@ import { type Types } from 'mongoose';
 import { z } from 'zod';
 import {
   OBJECTIVES,
+  UNTRACKED_LOT,
   formatPaise,
   formatQuantity,
   objectIdSchema,
@@ -23,7 +24,19 @@ import { toAlertDtos } from '../intelligence/radar.js';
 import { buildMaterialSnapshot, comparePlans, createRebalancePlan, runSimulation } from '../intelligence/planning.js';
 import { createProposal } from '../intelligence/proposals.js';
 import { getPolicy } from '../policy/policy.module.js';
+import { traceability } from '../analytics/analytics.module.js';
+import { captureDataAccess } from '../../platform/data-access.js';
 import { AgentRun, type AgentRunDoc } from './ai.models.js';
+import {
+  draftStockAdjustment,
+  draftStockAdjustmentInput,
+  draftTransferAction,
+  draftTransferActionInput,
+  draftTransferRequest,
+  draftTransferRequestInput,
+  type ActionDraftDoc,
+} from './ai.actions.js';
+import { queryRecordsInput, runRecordQuery } from './ai.query.js';
 
 /** Execution context for tools: the human's authority, narrowed to the AGENT channel. */
 export interface AgentToolContext {
@@ -51,11 +64,50 @@ async function guard(fn: () => Promise<ToolOutcome>): Promise<ToolOutcome> {
   }
 }
 
+/** Every tool runs inside a data-access scope so the user sees the exact database operations. */
+function instrumented(def: ToolDefinition<AgentToolContext>): ToolDefinition<AgentToolContext> {
+  return {
+    ...def,
+    run: async (ctx, input) => {
+      const { value, dataAccess } = await captureDataAccess(() => def.run(ctx, input));
+      return { ...value, dataAccess };
+    },
+  };
+}
+
+/** Evidence + model result for a drafted action. Never claims execution. */
+function draftOutcome(d: ActionDraftDoc): ToolOutcome {
+  const data = {
+    id: d._id.toString(),
+    kind: d.kind,
+    state: d.state,
+    title: d.title,
+    details: d.details,
+    impacts: d.impacts,
+    warnings: d.warnings,
+    approval: { mode: d.approval.mode, rule: d.approval.rule, reason: d.approval.reason, approvers: d.approval.approvers.map((a) => `${a.name} (${a.role})`) },
+    expiresAt: d.expiresAt.toISOString(),
+    executed: false,
+  };
+  return {
+    ok: true,
+    result: {
+      ...data,
+      note:
+        d.approval.mode === 'SELF'
+          ? 'Draft shown to the user as an approval card. Nothing has changed yet; it runs only when they approve.'
+          : `Draft routed for approval to: ${data.approval.approvers.join(', ')}. Nothing has changed yet.`,
+    },
+    evidence: [{ kind: 'ACTION' as const, label: d.title, data }],
+    summary: `Drafted "${d.title}" — awaiting ${d.approval.mode === 'SELF' ? 'your approval' : `approval by ${d.approval.rule.toLowerCase()}`}`,
+    actionIds: [d._id.toString()],
+  };
+}
+
 
 export function buildToolRegistry(): ToolRegistry<AgentToolContext> {
   const registry = new ToolRegistry<AgentToolContext>();
-
-  registry.register(
+  const defs: ToolDefinition<AgentToolContext>[] = [
     tool({
       name: 'find_materials',
       description: 'Search the material catalog by SKU, name or category. Returns up to maxResults candidates; ask the user to choose if several match.',
@@ -392,7 +444,7 @@ export function buildToolRegistry(): ToolRegistry<AgentToolContext> {
             proposalTtlMinutes: policy.proposalTtlMinutes,
             overdueGraceHours: policy.overdueGraceHours,
             workflow: wf.transitions.map((t) => ({ action: t.action, from: t.from, to: t.to, actors: t.actors, stockEffect: t.stockEffectDescription })),
-            aiAuthority: 'The copilot can read scoped data, run simulations and prepare proposals. Only a person can confirm a proposal, which creates a REQUESTED transfer; source managers still approve.',
+            aiAuthority: 'The copilot can read scoped data, run simulations, prepare proposals and draft actions. Nothing changes until an authorized person approves the draft or proposal; the command then runs as that person under the normal workflow rules.',
           };
           return { ok: true, result: data, evidence: [{ kind: 'POLICY' as const, label: `Policy v${version} and transfer workflow v${wf.version}`, href: '/settings', data }], summary: `Policy v${version}` };
         }),
@@ -466,7 +518,116 @@ export function buildToolRegistry(): ToolRegistry<AgentToolContext> {
           return { ok: true, result: data, evidence: [{ kind: 'RUN' as const, label: `Copilot run ${run._id.toString().slice(-6)}`, href: `/copilot?run=${data.id}`, data }], summary: `Run is ${run.status}` };
         }),
     }),
-  );
+    tool({
+      name: 'query_records',
+      description:
+        'Answer counting, filtering and "show me all …" questions over transfers, the stock ledger (movements), current inventory, alerts or the audit log. Fill the structured filters (warehouse codes, SKUs, lot, statuses/types, actor, transfer number, lastDays or from/to dates) and optionally groupBy for counts/totals — e.g. "transfers each warehouse sent in the last 30 days" = entity transfers, filters.lastDays 30, groupBy warehouse. The server compiles it into a scoped database query and returns the compiled query with the rows.',
+      input: queryRecordsInput,
+      run: (ctx, input) =>
+        guard(async () => {
+          const out = await runRecordQuery(ctx.request, input);
+          const label = `${input.entity}${input.groupBy ? ` by ${input.groupBy}` : ''}: ${out.rows.length} ${out.kind === 'groups' ? 'group' : 'row'}(s)`;
+          return {
+            ok: true,
+            result: out,
+            evidence: [{ kind: 'QUERY' as const, label, data: { entity: input.entity, ...out } }],
+            summary: label,
+            records: out.rows.length,
+          };
+        }),
+    }),
+    tool({
+      name: 'trace_material',
+      description:
+        'Chain of custody for a material (optionally one lot and/or one warehouse): where it originated, every ledger movement with actor and transfer number, dispatch/receipt events between warehouses, current balances and any receipt discrepancies. Optional from/to dates filter the movement list.',
+      input: z.object({
+        materialId: objectIdSchema,
+        lotNumber: z.string().trim().max(40).optional(),
+        warehouseId: objectIdSchema.optional(),
+        from: z.iso.datetime({ offset: true }).optional(),
+        to: z.iso.datetime({ offset: true }).optional(),
+        limit: z.number().int().min(1).max(100).default(40),
+      }),
+      run: (ctx, input) =>
+        guard(async () => {
+          const tr = await traceability(ctx.request, {
+            materialId: input.materialId,
+            ...(input.lotNumber ? { lotKey: input.lotNumber } : {}),
+            ...(input.warehouseId ? { warehouseId: input.warehouseId } : {}),
+            limit: 200,
+          });
+          const m = tr.material;
+          const q = (n: number) => `${formatQuantity(n, m.scale)} ${m.uom}`;
+          const fromIso = input.from ? new Date(input.from).toISOString() : null;
+          const toIso = input.to ? new Date(input.to).toISOString() : null;
+          const inRange = (at: string) => (!fromIso || at >= fromIso) && (!toIso || at <= toIso);
+          const movements = tr.movements.filter((mv) => inRange(mv.createdAt)).slice(0, input.limit);
+          const custody = tr.physicalEvents.filter((e) => inRange(e.at)).slice(0, 40);
+          const data = {
+            id: m.id,
+            material: `${m.sku} — ${m.name}`,
+            lot: input.lotNumber ?? null,
+            lots: tr.lots.slice(0, 20).map((l) => ({ lotNumber: l.lotNumber, firstSeenAt: l.firstSeenWarehouse.code, createdAt: l.createdAt })),
+            origin: tr.origin
+              ? { at: tr.origin.createdAt, warehouse: tr.origin.warehouse.code, type: tr.origin.adjustmentType ?? tr.origin.type, quantity: q(tr.origin.delta), actor: tr.origin.actor.name }
+              : null,
+            balances: tr.balances
+              .filter((b) => b.onHand > 0 || b.reserved > 0)
+              .map((b) => ({ warehouse: b.warehouse.code, lot: b.lotKey === UNTRACKED_LOT ? undefined : b.lotKey, onHand: q(b.onHand), reserved: q(b.reserved), available: q(b.available) })),
+            movements: movements.map((mv) => ({
+              at: mv.createdAt,
+              type: mv.adjustmentType ?? mv.type,
+              warehouse: mv.warehouse.code,
+              lot: mv.lotKey === UNTRACKED_LOT ? undefined : mv.lotKey,
+              change: q(mv.delta),
+              reservedChange: mv.reservedDelta ? q(mv.reservedDelta) : undefined,
+              onHandAfter: q(mv.onHandAfter),
+              transferNumber: mv.transferNumber,
+              actor: mv.actor.name,
+              untrustedReason: untrusted(mv.reason),
+            })),
+            custody: custody.map((e) => ({ at: e.at, event: e.kind, transferNumber: e.transferNumber, from: e.from.code, to: e.to.code, quantity: q(e.quantity), actor: e.actor.name })),
+            discrepancies: tr.exceptions.map((x) => ({ transferNumber: x.transferNumber, status: x.status, openedAt: x.openedAt, resolvedAt: x.resolvedAt, resolution: x.resolution })),
+          };
+          return {
+            ok: true,
+            result: data,
+            evidence: [
+              {
+                kind: 'MOVEMENTS' as const,
+                label: `Trace ${m.sku}${input.lotNumber ? ` lot ${input.lotNumber}` : ''}: ${movements.length} movement(s), ${custody.length} custody event(s)`,
+                href: `/traceability?materialId=${m.id}`,
+                data,
+              },
+            ],
+            summary: `${movements.length} ledger movement(s) and ${custody.length} custody event(s) for ${m.sku}`,
+            records: movements.length,
+          };
+        }),
+    }),
+    tool({
+      name: 'draft_transfer_request',
+      description:
+        "Prepare a NEW transfer request for human approval (does not create it). Quantities are in the material's unit of measure. Returns the draft, its stock impact preview and who must approve it.",
+      input: draftTransferRequestInput,
+      run: (ctx, input) => guard(async () => draftOutcome(await draftTransferRequest(ctx.request, ctx.runId, input))),
+    }),
+    tool({
+      name: 'draft_stock_adjustment',
+      description:
+        'Prepare a stock adjustment for human approval (does not post it): DAMAGE_WRITE_OFF for damaged or scrapped goods found in a warehouse, GOODS_ISSUE, GOODS_RECEIPT, or CYCLE_COUNT. Large removals are routed to an admin automatically.',
+      input: draftStockAdjustmentInput,
+      run: (ctx, input) => guard(async () => draftOutcome(await draftStockAdjustment(ctx.request, ctx.runId, input))),
+    }),
+    tool({
+      name: 'draft_transfer_action',
+      description:
+        'Prepare a workflow step on an existing transfer for human approval (does not perform it): approve, reject, cancel, dispatch, receive (report short or damaged units on arrival with receipt lines), resolve a discrepancy, or complete. Routed to whoever the workflow allows.',
+      input: draftTransferActionInput,
+      run: (ctx, input) => guard(async () => draftOutcome(await draftTransferAction(ctx.request, ctx.runId, input))),
+    }),
+  ];
+  registry.register(...defs.map(instrumented));
   return registry;
 }
 

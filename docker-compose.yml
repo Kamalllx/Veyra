@@ -16,6 +16,9 @@ x-api-env: &api-env
   AI_PROVIDER: ${AI_PROVIDER:-bedrock}
   AWS_REGION: ${AWS_REGION:-ap-south-1}
   BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-global.anthropic.claude-haiku-4-5-20251001-v1:0}
+  # AI_PROVIDER=ollama uses a model served by Ollama on the host machine (local development).
+  OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Veyra@Demo2026}
   SEED_ALLOW_RESET: 'true'
 
@@ -44,6 +47,8 @@ services:
       <<: *api-env
     # Optional: mount AWS credentials read-only to enable Bedrock locally.
     # volumes: ["~/.aws:/home/node/.aws:ro"]
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     ports:
       - '${API_PORT:-4000}:4000'
     depends_on:

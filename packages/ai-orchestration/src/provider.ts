@@ -1,6 +1,7 @@
 /**
- * Model provider port. The orchestrator depends only on this interface; Amazon Bedrock is one
- * adapter, the deterministic ScriptedProvider is another (tests and offline evaluation only).
+ * Model provider port. The orchestrator depends only on this interface; Amazon Bedrock is the
+ * production adapter, Ollama a local-development adapter, and the deterministic ScriptedProvider is
+ * for tests and offline evaluation only.
  */
 
 export interface ToolSpec {
@@ -42,7 +43,7 @@ export interface ConverseResponse {
 }
 
 export interface ModelProvider {
-  readonly name: 'bedrock' | 'scripted';
+  readonly name: 'bedrock' | 'ollama' | 'scripted';
   readonly modelId: string;
   converse(req: ConverseRequest): Promise<ConverseResponse>;
 }

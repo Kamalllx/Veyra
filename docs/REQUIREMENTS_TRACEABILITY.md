@@ -12,7 +12,7 @@
 | D1 | Live application URL | CDK + deploy workflow + runbook | — | **Not yet deployed** (credentials); see PROGRESS |
 | D2 | GitHub repository | `origin = github.com/Kamalllx/Veyra` | — | committed history |
 | D3 | README with setup and sample flow | `README.md`, `docs/DEMO.md` | — | — |
-| D4 | Production-grade code | strict TS, lint, 138 tests + E2E, CI | — | `pnpm verify` |
+| D4 | Production-grade code | strict TS, lint, 155 tests + E2E, CI | — | `pnpm verify` |
 
 ## Master instructions (selected)
 

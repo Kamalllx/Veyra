@@ -10,6 +10,10 @@ import {
   orchestrate,
   reply,
   mapBedrockError,
+  normalizeFindingsInput,
+  presentFindingsSchema,
+  extractJsonObject,
+  OllamaProvider,
   type ConverseRequest,
 } from './index.js';
 
@@ -193,5 +197,52 @@ describe('bedrock error mapping', () => {
     expect(mapBedrockError({ name: 'AccessDeniedException' }, false).code).toBe('ACCESS_DENIED');
     expect(mapBedrockError({ name: 'Whatever' }, true).code).toBe('TIMEOUT');
     expect(mapBedrockError({ name: 'ResourceNotFoundException' }, false).code).toBe('MODEL_NOT_FOUND');
+  });
+});
+
+describe('model output repair and the Ollama adapter', () => {
+  it('repairs findings sent as a string or plain strings without inventing citations', () => {
+    const fromString = normalizeFindingsInput({ headline: 'Volumes', summary: 'See [E1].', findings: '- HYD-01 sent 36 [E1]\n- CCU-01 sent 1' });
+    expect(presentFindingsSchema.parse(fromString).findings).toEqual([
+      { text: 'HYD-01 sent 36 [E1]', evidenceIds: ['E1'] },
+      { text: 'CCU-01 sent 1', evidenceIds: [] },
+    ]);
+    const idsAsString = normalizeFindingsInput({ headline: 'x y z', summary: 'abc', findings: [{ text: 'Pune is low', evidenceIds: 'E2, E3' }], clarificationQuestion: null });
+    expect(presentFindingsSchema.parse(idsAsString)).toMatchObject({ findings: [{ evidenceIds: ['E2', 'E3'] }] });
+    expect(idsAsString).not.toHaveProperty('clarificationQuestion');
+  });
+
+  it('extracts the first balanced JSON object from prose', () => {
+    expect(extractJsonObject('Sure! {"intent":"TRACEABILITY","reason":"a {b} \\"c\\""} done')).toEqual({ intent: 'TRACEABILITY', reason: 'a {b} "c"' });
+    expect(extractJsonObject('no json here')).toBeUndefined();
+  });
+
+  it('maps tool calls both ways and emulates a forced tool by narrowing the tool list', async () => {
+    let sent: { tools: { function: { name: string } }[]; messages: { role: string; tool_name?: string }[] } | undefined;
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      sent = JSON.parse(init.body) as typeof sent;
+      return new Response(JSON.stringify({ message: { role: 'assistant', content: 'Routing: {"intent":"REBALANCE","reason":"r"}' }, prompt_eval_count: 11, eval_count: 7 }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new OllamaProvider({ baseUrl: 'http://ollama.test', model: 'm', timeoutMs: 1000, numCtx: 4096, fetchImpl });
+    const res = await p.converse({
+      system: 'sys',
+      node: 'n',
+      maxTokens: 50,
+      tools: [
+        { name: 'route_request', description: 'd', inputSchema: {} },
+        { name: 'other', description: 'd', inputSchema: {} },
+      ],
+      toolChoice: { kind: 'tool', name: 'route_request' },
+      messages: [
+        { role: 'user', content: [{ type: 'text', text: 'hi' }] },
+        { role: 'assistant', content: [{ type: 'toolUse', id: 't1', name: 'other', input: { a: 1 } }] },
+        { role: 'user', content: [{ type: 'toolResult', toolUseId: 't1', status: 'success', json: { ok: true } }] },
+      ],
+    });
+    expect(sent!.tools.map((t) => t.function.name)).toEqual(['route_request']);
+    expect(sent!.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(sent!.messages[3]!.tool_name).toBe('other');
+    expect(res.content[0]).toMatchObject({ type: 'toolUse', name: 'route_request', input: { intent: 'REBALANCE' } });
+    expect(res.usage).toEqual({ inputTokens: 11, outputTokens: 7 });
   });
 });

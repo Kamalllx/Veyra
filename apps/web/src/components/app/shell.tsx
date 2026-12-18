@@ -111,6 +111,12 @@ function Logo({ className }: { className?: string }) {
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const approvals = useQuery({
+    queryKey: ['ai-actions', 'inbox'],
+    queryFn: () => api<{ items: { id: string }[] }>('/ai/actions', { query: { box: 'inbox' } }).then((r) => r.items),
+    refetchInterval: 30_000,
+    enabled: user.role !== 'AUDITOR',
+  }).data?.length;
   return (
     <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {NAV.map((g) => {
@@ -135,6 +141,11 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <i.icon className={cn('size-4 shrink-0 text-sidebar-muted group-hover:text-sidebar-foreground', active && 'text-sidebar-primary')} aria-hidden />
                       {i.label}
+                      {i.href === '/copilot' && !!approvals && (
+                        <span className="ml-auto rounded-full bg-warning px-1.5 text-[10px] leading-4 font-semibold text-white" title={`${approvals} action(s) awaiting your approval`}>
+                          {approvals}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

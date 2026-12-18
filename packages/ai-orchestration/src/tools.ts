@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AgentIntent, EvidenceKind } from '@veyra/contracts';
+import type { AgentIntent, DataAccessDto, EvidenceKind } from '@veyra/contracts';
 import type { ToolSpec } from './provider.js';
 
 export interface EvidenceInput {
@@ -19,8 +19,14 @@ export type ToolOutcome =
       summary: string;
       proposalIds?: string[];
       planIds?: string[];
+      /** Drafted actions awaiting human approval. */
+      actionIds?: string[];
+      /** Number of records returned to the model, for list-style tools. */
+      records?: number;
+      /** Database operations performed, captured by the host application. */
+      dataAccess?: DataAccessDto[];
     }
-  | { ok: false; code: string; message: string };
+  | { ok: false; code: string; message: string; dataAccess?: DataAccessDto[] };
 
 export interface ToolDefinition<C, S extends z.ZodType = z.ZodType> {
   name: string;
@@ -103,8 +109,46 @@ export const presentFindingsSchema = z.object({
 });
 export type PresentFindingsInput = z.infer<typeof presentFindingsSchema>;
 
+const citations = (s: string) => [...new Set(s.match(/E\d{1,3}/g) ?? [])].slice(0, 8);
+
+/**
+ * Repairs common structural slips (findings sent as a string or as plain strings, evidence ids as
+ * one string, null optionals) so they reach strict schema validation. Content is never invented:
+ * citations are only taken from the model's own text, and grounding still checks every figure.
+ */
+export function normalizeFindingsInput(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const v = { ...(input as Record<string, unknown>) };
+  if (v.clarificationQuestion === null || v.clarificationQuestion === '') delete v.clarificationQuestion;
+  let f = v.findings;
+  if (typeof f === 'string') {
+    const text = f;
+    try {
+      f = JSON.parse(text) as unknown;
+    } catch {
+      f = text
+        .split(/\n+/)
+        .map((t) => t.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim())
+        .filter((t) => t.length >= 3);
+    }
+  }
+  if (f === null || f === undefined) f = [];
+  if (Array.isArray(f)) {
+    v.findings = f.slice(0, 8).map((item) => {
+      if (typeof item === 'string') return { text: item.slice(0, 400), evidenceIds: citations(item) };
+      if (item && typeof item === 'object') {
+        const o = item as Record<string, unknown>;
+        const ids = typeof o.evidenceIds === 'string' ? citations(o.evidenceIds) : Array.isArray(o.evidenceIds) ? o.evidenceIds.map(String).flatMap(citations) : citations(String(o.text ?? ''));
+        return { ...o, text: typeof o.text === 'string' ? o.text.slice(0, 400) : String(o.text ?? ''), evidenceIds: ids };
+      }
+      return item;
+    });
+  }
+  return v;
+}
+
 export const ROUTE_REQUEST = 'route_request';
 export const routeRequestSchema = z.object({
-  intent: z.enum(['INVENTORY_INSIGHT', 'REBALANCE', 'TRANSFER_PLANNING', 'EXCEPTION_INVESTIGATION', 'OPERATIONS_SUMMARY', 'UNSUPPORTED']),
+  intent: z.enum(['INVENTORY_INSIGHT', 'REBALANCE', 'TRANSFER_PLANNING', 'EXCEPTION_INVESTIGATION', 'TRACEABILITY', 'TASK_EXECUTION', 'OPERATIONS_SUMMARY', 'UNSUPPORTED']),
   reason: z.string().max(300).describe('Why this specialist fits the request'),
 });

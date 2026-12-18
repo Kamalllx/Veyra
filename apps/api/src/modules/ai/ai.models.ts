@@ -16,6 +16,7 @@ export interface AgentRunDoc {
   answer?: AgentAnswerDto;
   proposalIds: Types.ObjectId[];
   planIds: Types.ObjectId[];
+  actionIds: Types.ObjectId[];
   groundingIssues: string[];
   usage: { inputTokens: number; outputTokens: number; modelCalls: number; toolCalls: number };
   provider: string;
@@ -43,6 +44,7 @@ const agentRunSchema = new Schema<AgentRunDoc>(
     answer: { type: Schema.Types.Mixed, default: undefined },
     proposalIds: { type: [Schema.Types.ObjectId], default: [] },
     planIds: { type: [Schema.Types.ObjectId], default: [] },
+    actionIds: { type: [Schema.Types.ObjectId], default: [] },
     groundingIssues: { type: [String], default: [] },
     usage: { inputTokens: { type: Number, default: 0 }, outputTokens: { type: Number, default: 0 }, modelCalls: { type: Number, default: 0 }, toolCalls: { type: Number, default: 0 } },
     provider: { type: String, required: true },
