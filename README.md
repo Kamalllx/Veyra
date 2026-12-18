@@ -1,6 +1,16 @@
+<div align="center">
+
 # Veyra
 
-**Intelligent Material Operations Platform — _Every movement. Accounted for._**
+**Intelligent Material Operations Platform**
+
+*Every movement. Accounted for.*
+
+[**Explore the live demo**](https://veyra-16-4-83-154.sslip.io) | [Get started](#run-locally) | [Try a transfer](#sample-test-flow) | [Architecture](#architecture)
+
+</div>
+
+> **Demo access:** `admin@veyra.demo` / `Veyra@Demo2026`. The demo uses synthetic data and offers quick sign-in. The configured password may differ if it has been changed; see [demo accounts](#demo-accounts).
 
 Veyra manages warehouses, materials, inventory and stock transfers with financial-grade consistency, then layers a deterministic intelligence engine (shortage radar, network optimiser, what-if simulator) and a bounded AI copilot on top. The copilot investigates with scoped, read-only tools and can only *propose*; every stock movement still goes through the audited human workflow.
 
@@ -35,7 +45,7 @@ Full mapping: [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY
 2. **Book vs physical stock.** Book stock moves only on completion (as the assignment requires), while operators still see reserved, incoming, in-transit and received-pending quantities and a physical estimate.
 3. **Discrepancies are first-class.** Short or damaged receipts hold the transfer; resolution is a verified recount or an admin-approved variance written off at completion — never silent.
 4. **Shortage radar → optimiser → simulation → proposal → approval.** Deterministic detection; greedy single-destination allocation (optimal for the linear cost model) and min-cost max-flow for the network, verified against brute force; read-only what-if scenarios; hash-bound, expiring proposals that are revalidated on confirmation and only create `REQUESTED` transfers.
-5. **Agentic AI with a hard safety envelope.** Supervisor + five specialist agents over Amazon Bedrock's Converse API, 14 typed and scoped tools with no mutation capability, budgets and timeouts, numeric grounding that redacts figures absent from evidence, and honest failure when the model is unavailable.
+5. **Agentic AI with a hard safety envelope.** A supervisor and specialist agents across supported model providers, typed and scoped investigation and draft tools, budgets and timeouts, numeric grounding that redacts figures absent from evidence, and honest failure when the model is unavailable.
 6. **Reliable events.** Transactional outbox, leased delivery (local or SQS), idempotent consumers, dead-letter queue and replay, event-driven analytics projection, and Server-Sent Events for live UI updates.
 7. **Material traceability.** Origin, lots, every ledger movement, reservations, physical handovers and quality exceptions on one journey timeline.
 
@@ -43,16 +53,19 @@ Full mapping: [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY
 
 ```mermaid
 flowchart LR
-  U["Users"] -->|HTTPS| CF["CloudFront"] --> ALB["ALB (origin-secret, default 403)"]
-  ALB -->|"/api/*"| API["Domain API<br/>Express · TypeScript"]
-  ALB --> WEB["Web<br/>Next.js"]
-  API -->|"transactions · change streams"| DB[("MongoDB Atlas")]
-  W["Worker"] -->|"private :4001"| API
-  W <--> Q["SQS"] -. redrive .-> DLQ["DLQ"]
-  API -->|"Converse · scoped tools"| BR["Amazon Bedrock"]
+  U["Users"] -->|HTTPS| C["Caddy"]
+  subgraph EC2["VeyraLite - EC2 / Docker Compose"]
+    C --> WEB["Web - Next.js"]
+    C -->|"/api/*"| API["API - Express"]
+    WEB --> API
+    API --> DB[("MongoDB replica set")]
+    W["Worker"] -->|"private :4001"| API
+  end
+  API --> AI["Configured AI provider"]
 ```
 
 - **web** — presentation only; **api** — the single business authority (inventory and transfers share one transaction boundary); **worker** — outbox delivery, consumers, scheduled radar scans and maintenance through a private, token-authenticated listener.
+- The live single-host deployment uses local event delivery. The scale-out design adds CloudFront, an ALB, ECS Fargate, MongoDB Atlas, and SQS with a dead-letter queue.
 - Framework-free core packages: `@veyra/domain` (workflow engine, permissions, stock rules), `@veyra/optimization`, `@veyra/ai-orchestration`, shared `@veyra/contracts`.
 
 Details: [High-level design](docs/ARCHITECTURE.md) · [Low-level design](docs/architecture/low-level-design.md) · [Database schema](docs/architecture/database-schema.md) · [Transfer sequences](docs/architecture/transfer-sequences.md) · [ADRs](docs/ENGINEERING_DECISIONS.md)
@@ -97,7 +110,7 @@ pnpm dev                          # api :4000 (+ internal :4001), worker, web :3
 
 ### Environment variables
 
-See [.env.example](.env.example). Key ones: `MONGODB_URI` (replica set required), `INTERNAL_SERVICE_TOKEN` (strong secret in production — the API refuses the dev default), `ALLOWED_ORIGINS`, `COOKIE_SECURE`, `AI_PROVIDER` (`bedrock`|`disabled`), `AWS_REGION`, `BEDROCK_MODEL_ID`, `EVENT_DELIVERY` (`local`|`sqs`), `SQS_QUEUE_URL`, `SEED_DEMO_PASSWORD`.
+See [.env.example](.env.example). Key ones: `MONGODB_URI` (replica set required), `INTERNAL_SERVICE_TOKEN` (strong secret in production — the API refuses the dev default), `ALLOWED_ORIGINS`, `COOKIE_SECURE`, `AI_PROVIDER` (`bedrock`|`ollama`|`groq`|`disabled`), `AWS_REGION`, `BEDROCK_MODEL_ID`, `EVENT_DELIVERY` (`local`|`sqs`), `SQS_QUEUE_URL`, `SEED_DEMO_PASSWORD`.
 
 ### Seed data
 
@@ -105,7 +118,7 @@ See [.env.example](.env.example). Key ones: `MONGODB_URI` (replica set required)
 
 ## Demo accounts
 
-Synthetic data only. Local/Compose password: **`Veyra@Demo2026`** (in AWS it is generated into Secrets Manager — rotate after review).
+Synthetic data only. The default seed password is **`Veyra@Demo2026`**. The lite deployment script initializes the same default in SSM if no password is already configured; an existing or rotated password can differ. The public demo also offers quick sign-in.
 
 | Email | Role | Scope |
 |---|---|---|
@@ -126,7 +139,7 @@ Synthetic data only. Local/Compose password: **`Veyra@Demo2026`** (in AWS it is 
 5. Inventory: NSK-01 = 700, BLR-01 = 300. Transfer tabs show the timeline, `RESERVATION / TRANSFER_OUT / TRANSFER_IN` ledger and audit trail; *Transfers* lists it as Completed; a repeated completion returns `409`.
 6. Intelligence (as **pune.manager**): *Shortage radar* → BRG-6205 below safety at PNQ-01 → **Find donors** → 220 from BLR-01 at ₹1,760 → **Create proposal** → **Confirm** → as **blr.manager** approve & dispatch → as **pune.manager** receive & complete → Pune at target (300).
 
-Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEMO.md](docs/DEMO.md).
+On a shared demo, use unique warehouse and material codes for the first flow; seeded quantities in the second flow can change as others use the app. Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEMO.md](docs/DEMO.md).
 
 ## Screens
 
@@ -172,17 +185,23 @@ Results on 2026-12-18: **165/165 automated tests passed** (contracts 13, domain 
 
 AI evaluation uses deterministic scripted model turns against the real tools and database — it verifies the safety envelope, not live model quality.
 
+## CI/CD pipeline
+
+- Pull requests and pushes to non-`main` branches run [CI](.github/workflows/ci.yml): frozen dependency install, lint, typecheck, unit and integration tests, builds, CDK synthesis, container image builds, and Playwright against a seeded Compose stack. Test reports are uploaded as artifacts.
+- A push to `main` runs [the deploy workflow](.github/workflows/deploy.yml), which first calls the same CI. When `DEPLOY_ENABLED=true`, it uses GitHub OIDC to build SHA-tagged images, deploys the **Fargate** stack, waits for stable services, and smoke-tests the API and login page.
+- The **VeyraLite** single-host demo uses the separate `pnpm deploy:aws` script; the Fargate workflow does not deploy that stack.
+
 ## Deployment
 
-`infrastructure/aws` (CDK, TypeScript) defines: VPC (2 AZs, private app subnets), ECR repositories, three ECS Fargate services with circuit-breaker rollback, an ALB with `/api/*` routing behind CloudFront (HTTPS; the ALB rejects requests without CloudFront's secret header), Cloud Map for the private worker→API channel, SQS + DLQ, Secrets Manager, a Bedrock policy limited to one model, CloudWatch logs/metric filters/alarms, and a GitHub OIDC deploy role. `.github/workflows/ci.yml` runs lint, typecheck, tests, builds, image builds and Compose-based E2E; `deploy.yml` pushes SHA-tagged images, runs `cdk deploy`, waits for stability and smoke-tests the live URL.
+`infrastructure/aws` (CDK, TypeScript) defines: VPC (2 AZs, private app subnets), ECR repositories, three ECS Fargate services with circuit-breaker rollback, an ALB with `/api/*` routing behind CloudFront (HTTPS; the ALB rejects requests without CloudFront's secret header), Cloud Map for the private worker→API channel, SQS + DLQ, Secrets Manager, a Bedrock policy limited to one model, CloudWatch logs/metric filters/alarms, and a GitHub OIDC deploy role. The CI/CD workflow for this scale-out topology is described above.
 
-**Live: https://veyra-16-4-83-154.sslip.io** (sign in with any demo account below; data is synthetic and can be reset).
+**Live: https://veyra-16-4-83-154.sslip.io** (synthetic demo data).
 
 It runs on the cost-minimal **`VeyraLite`** stack ([ADR 0015](docs/adr/0015-lite-production-topology.md)): one EC2 `t3.small` running the same production images with Docker Compose and a MongoDB replica set on encrypted EBS, Caddy with an automatic Let's Encrypt certificate, private ECR, SSM SecureString secrets, CloudWatch logs, daily EBS snapshots, no SSH (SSM only). The copilot uses **Groq** (`openai/gpt-oss-120b`) because Bedrock and CloudFront are not yet enabled for the AWS account; both are one setting away. Deploy with `pnpm deploy:aws` after `cdk deploy VeyraLite`. The full Fargate/ALB/CloudFront topology above remains the scale-out design. Runbook: [docs/deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md).
 
 ## Known limitations
 
-- No live AWS deployment or live Bedrock verification yet (see above).
+- The live lite deployment is a single host and is not highly available; live Bedrock verification remains outstanding.
 - Projections are demand-free (no consumption history); no ML forecasting is claimed.
 - Single organisation in the UI (data model is org-scoped); no SSO/MFA.
 - Full-quantity dispatch and single receipt per transfer (no partial shipments).
@@ -199,7 +218,7 @@ Demand forecasting with evaluated accuracy · partial and multi-leg shipments ·
 |---|---|
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | High-level design |
 | [architecture/](docs/architecture/) | Low-level design, database schema, transfer sequences, agent orchestration, event-driven architecture, security, infrastructure |
-| [adr/](docs/adr/) · [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md) | 13 architecture decision records |
+| [adr/](docs/adr/) · [ENGINEERING_DECISIONS.md](docs/ENGINEERING_DECISIONS.md) | Architecture decision records |
 | [REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md) | Requirement → implementation → test |
 | [api/](docs/api/README.md) | API conventions, endpoint map, OpenAPI snapshot |
 | [deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md) | AWS runbook |
