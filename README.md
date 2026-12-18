@@ -137,7 +137,7 @@ Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEM
 | ![Rebalancer](docs/screenshots/09-rebalancer.png) | ![Copilot](docs/screenshots/12-copilot.png) |
 | ![Traceability](docs/screenshots/14-traceability.png) | ![Analytics](docs/screenshots/15-analytics.png) |
 
-All 22 screens: sign-in · control tower · warehouses · warehouse detail · materials · inventory explorer · stock adjustment · transfer creation · transfer history · transfer detail & timeline · traceability · discrepancies · shortage radar · rebalancer · what-if simulation · Operations Copilot · proposal review · agent run history · analytics · audit log · users & warehouse access · settings (policy, routes, system health, account). Plus a command palette (Ctrl/⌘ K), notification centre, live-update indicator, light/dark themes and responsive layouts ([screenshots](docs/screenshots/)).
+All 22 screens: sign-in · control tower · warehouses · warehouse detail · materials · inventory explorer · stock adjustment · transfer creation · transfer history · transfer detail & timeline · traceability · discrepancies · shortage radar · rebalancer · what-if simulation · Operations Copilot · proposal review · agent run history · analytics · audit log · users & warehouse access · settings (policy, routes, system health, account). Plus a command palette (Ctrl/⌘ K), notification centre, live-update indicator, light/dark themes ([dark](docs/screenshots/22-dark-dashboard.png)) and responsive layouts ([mobile](docs/screenshots/21-mobile-dashboard.png), [all screenshots](docs/screenshots/)).
 
 ## Inventory consistency guarantees
 
