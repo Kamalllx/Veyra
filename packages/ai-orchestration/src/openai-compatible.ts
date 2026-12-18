@@ -201,7 +201,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
       const message = json.choices?.[0]?.message;
       const content: ContentBlock[] = [];
       for (const c of message?.tool_calls ?? []) {
-        let input: unknown = {};
+        let input: unknown;
         try {
           input = c.function.arguments ? (JSON.parse(c.function.arguments) as unknown) : {};
         } catch {
