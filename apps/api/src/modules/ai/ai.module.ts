@@ -38,7 +38,7 @@ export function redactSensitive(text: string): string {
 }
 
 export interface ProviderStatus {
-  provider: 'bedrock' | 'ollama' | 'disabled';
+  provider: 'bedrock' | 'groq' | 'ollama' | 'disabled';
   modelId: string | null;
   region: string | null;
   lastSuccessAt: string | null;
@@ -47,7 +47,7 @@ export interface ProviderStatus {
 
 export interface AiServiceOptions {
   provider: ModelProvider | null;
-  providerName: 'bedrock' | 'ollama' | 'disabled';
+  providerName: 'bedrock' | 'groq' | 'ollama' | 'disabled';
   region: string | null;
   runsPerMinute: number;
   dashboard: (ctx: RequestContext) => Promise<unknown>;

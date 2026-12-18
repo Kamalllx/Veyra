@@ -268,7 +268,7 @@ function SystemTab() {
         ) : (
           <div className="space-y-3 p-4 text-sm">
             <div className="flex flex-wrap gap-2">
-              <Pill tone={ai.data.provider === 'disabled' ? 'neutral' : 'primary'}>{ai.data.provider === 'bedrock' ? 'Amazon Bedrock (Converse API)' : ai.data.provider === 'ollama' ? 'Ollama — local development model' : 'Disabled'}</Pill>
+              <Pill tone={ai.data.provider === 'disabled' ? 'neutral' : 'primary'}>{ai.data.provider === 'bedrock' ? 'Amazon Bedrock (Converse API)' : ai.data.provider === 'ollama' ? 'Ollama — local development model' : ai.data.provider === 'groq' ? 'Groq (OpenAI-compatible API)' : 'Disabled'}</Pill>
               <Pill tone={ai.data.enabledByPolicy ? 'success' : 'neutral'}>{ai.data.enabledByPolicy ? 'Enabled by policy' : 'Disabled by policy'}</Pill>
             </div>
             <p>Model <Code>{ai.data.modelId ?? '—'}</Code> · region <Code>{ai.data.region ?? '—'}</Code></p>

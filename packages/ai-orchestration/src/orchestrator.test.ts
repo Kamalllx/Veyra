@@ -14,6 +14,8 @@ import {
   presentFindingsSchema,
   extractJsonObject,
   OllamaProvider,
+  OpenAICompatibleProvider,
+  parseResetMs,
   type ConverseRequest,
 } from './index.js';
 
@@ -244,5 +246,87 @@ describe('model output repair and the Ollama adapter', () => {
     expect(sent!.messages[3]!.tool_name).toBe('other');
     expect(res.content[0]).toMatchObject({ type: 'toolUse', name: 'route_request', input: { intent: 'REBALANCE' } });
     expect(res.usage).toEqual({ inputTokens: 11, outputTokens: 7 });
+  });
+});
+
+describe('OpenAI-compatible adapter (Groq)', () => {
+  const req = {
+    system: 'sys',
+    node: 'n',
+    maxTokens: 50,
+    tools: [
+      { name: 'route_request', description: 'd', inputSchema: { type: 'object' } },
+      { name: 'other', description: 'd', inputSchema: { type: 'object' } },
+    ],
+    toolChoice: { kind: 'tool' as const, name: 'route_request' },
+    messages: [
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'hi' }] },
+      { role: 'assistant' as const, content: [{ type: 'toolUse' as const, id: 't1', name: 'other', input: { a: 1 } }] },
+      { role: 'user' as const, content: [{ type: 'toolResult' as const, toolUseId: 't1', status: 'success' as const, json: { ok: true } }] },
+    ],
+  };
+
+  it('parses rate-limit reset values', () => {
+    expect(parseResetMs('7')).toBe(7000);
+    expect(parseResetMs('7.66s')).toBe(7660);
+    expect(parseResetMs('1m2.5s')).toBe(62_500);
+    expect(parseResetMs('450ms')).toBe(450);
+    expect(parseResetMs(undefined)).toBeUndefined();
+  });
+
+  it('keeps the full tool list, forces via tool_choice, waits on 429 and reports uncached input tokens', async () => {
+    const bodies: { tools: { function: { name: string } }[]; tool_choice: unknown; messages: { role: string; tool_call_id?: string }[]; reasoning_effort?: string }[] = [];
+    const waits: number[] = [];
+    let calls = 0;
+    const fetchImpl = (async (_url: string, init: { body: string; headers: Record<string, string> }) => {
+      expect(init.headers.authorization).toBe('Bearer k');
+      bodies.push(JSON.parse(init.body) as (typeof bodies)[number]);
+      if (calls++ === 0) return new Response(JSON.stringify({ error: { message: 'rate limit' } }), { status: 429, headers: { 'retry-after': '2' } });
+      return new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'route_request', arguments: '{"intent":"TRACEABILITY","reason":"r"}' } }] } }],
+          usage: { prompt_tokens: 1000, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 900 } },
+        }),
+        { status: 200 },
+      );
+    }) as unknown as typeof fetch;
+    const p = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test/openai/v1', apiKey: 'k', model: 'openai/gpt-oss-120b', timeoutMs: 1000, reasoningEffort: 'low', fetchImpl, sleep: async (ms) => void waits.push(ms) });
+    const res = await p.converse(req);
+    expect(waits[0]).toBeGreaterThanOrEqual(2000);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[1]!.tools.map((t) => t.function.name)).toEqual(['route_request', 'other']);
+    expect(bodies[1]!.tool_choice).toEqual({ type: 'function', function: { name: 'route_request' } });
+    expect(bodies[1]!.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(bodies[1]!.messages[3]!.tool_call_id).toBe('t1');
+    expect(bodies[1]!.reasoning_effort).toBe('low');
+    expect(res.content[0]).toMatchObject({ type: 'toolUse', name: 'route_request', input: { intent: 'TRACEABILITY' } });
+    expect(res.usage).toEqual({ inputTokens: 100, outputTokens: 20 });
+  });
+
+  it('routes with the small model and falls back to another model instead of waiting when throttled', async () => {
+    const used: string[] = [];
+    const waits: number[] = [];
+    const fetchImpl = (async (_url: string, init: { body: string }) => {
+      const model = (JSON.parse(init.body) as { model: string }).model;
+      used.push(model);
+      if (model === 'big') return new Response('{}', { status: 429, headers: { 'retry-after': '20' } });
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'hello' } }], usage: { prompt_tokens: 10, completion_tokens: 1 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: 'k', model: 'big', routingModel: 'small', fallbackModels: ['alt'], timeoutMs: 1000, fetchImpl, sleep: async (ms) => void waits.push(ms) });
+    const routed = await p.converse({ ...req, node: 'supervisor', toolChoice: { kind: 'auto' } });
+    expect(routed.modelId).toBe('small');
+    const first = await p.converse({ ...req, toolChoice: { kind: 'auto' } });
+    expect(first.modelId).toBe('alt');
+    const second = await p.converse({ ...req, toolChoice: { kind: 'auto' } });
+    expect(second.modelId).toBe('alt');
+    expect(used).toEqual(['small', 'big', 'alt', 'alt']);
+    expect(waits).toEqual([]);
+  });
+
+  it('maps auth errors and refuses to start without a key', async () => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ error: { message: 'Invalid API Key' } }), { status: 401 })) as unknown as typeof fetch;
+    const p = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: 'bad', model: 'm', timeoutMs: 1000, fetchImpl });
+    await expect(p.converse(req)).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
+    expect(() => new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: '', model: 'm', timeoutMs: 1000 })).toThrow(/not configured/);
   });
 });

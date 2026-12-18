@@ -19,13 +19,20 @@ const envSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(600),
 
-  /** bedrock (production), ollama (local development inference) or disabled. */
-  AI_PROVIDER: z.enum(['bedrock', 'ollama', 'disabled']).default('bedrock'),
+  /** bedrock, groq (OpenAI-compatible API), ollama (local development inference) or disabled. */
+  AI_PROVIDER: z.enum(['bedrock', 'groq', 'ollama', 'disabled']).default('bedrock'),
   AWS_REGION: z.string().default('ap-south-1'),
   BEDROCK_REGION: z.string().optional(),
   BEDROCK_MODEL_ID: z.string().default('global.anthropic.claude-haiku-4-5-20251001-v1:0'),
   BEDROCK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(25_000),
   AI_RUNS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_BASE_URL: z.url().default('https://api.groq.com/openai/v1'),
+  GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
+  /** Free-tier limits are per model: route with a small model, fall back across models when throttled. */
+  GROQ_ROUTING_MODEL: z.string().default('openai/gpt-oss-20b'),
+  GROQ_FALLBACK_MODELS: z.string().default('qwen/qwen3.8-27b,openai/gpt-oss-20b'),
+  GROQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(45_000),
   OLLAMA_BASE_URL: z.url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default('qwen3.5:9b'),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(120_000),

@@ -6,7 +6,7 @@ import { intelligenceRoutes } from './modules/intelligence/intelligence.routes.j
 import { analyticsRoutes, dashboard } from './modules/analytics/analytics.module.js';
 import { createInternalApp, eventRoutes } from './modules/events/events.routes.js';
 import { LiveEventHub } from './modules/events/live-hub.js';
-import { OllamaProvider } from '@veyra/ai-orchestration';
+import { OllamaProvider, OpenAICompatibleProvider } from '@veyra/ai-orchestration';
 import { AiService, createBedrockProvider } from './modules/ai/ai.module.js';
 
 export interface Runtime {
@@ -24,24 +24,48 @@ export interface RuntimeOverrides {
   liveEvents?: boolean;
 }
 
+function createProvider(config: AppConfig): ModelProvider | null {
+  switch (config.AI_PROVIDER) {
+    case 'bedrock':
+      return createBedrockProvider({ region: config.BEDROCK_REGION ?? config.AWS_REGION, modelId: config.BEDROCK_MODEL_ID, timeoutMs: config.BEDROCK_TIMEOUT_MS });
+    case 'groq':
+      if (!config.GROQ_API_KEY) return null; // reported as "not configured"; deterministic features keep working
+      return new OpenAICompatibleProvider({
+        name: 'groq',
+        baseUrl: config.GROQ_BASE_URL,
+        apiKey: config.GROQ_API_KEY,
+        model: config.GROQ_MODEL,
+        routingModel: config.GROQ_ROUTING_MODEL || undefined,
+        fallbackModels: config.GROQ_FALLBACK_MODELS.split(',').map((m) => m.trim()).filter(Boolean),
+        timeoutMs: config.GROQ_TIMEOUT_MS,
+        reasoningEffort: 'low',
+      });
+    case 'ollama':
+      return new OllamaProvider({ baseUrl: config.OLLAMA_BASE_URL, model: config.OLLAMA_MODEL, timeoutMs: config.OLLAMA_TIMEOUT_MS, numCtx: config.OLLAMA_NUM_CTX });
+    case 'disabled':
+      return null;
+  }
+}
+
 /** Composition root: builds every bounded context and its adapters from configuration. */
 export async function buildRuntime(config: AppConfig, overrides: RuntimeOverrides = {}): Promise<Runtime> {
-  const provider =
-    overrides.provider !== undefined
-      ? overrides.provider
-      : config.AI_PROVIDER === 'bedrock'
-        ? createBedrockProvider({ region: config.BEDROCK_REGION ?? config.AWS_REGION, modelId: config.BEDROCK_MODEL_ID, timeoutMs: config.BEDROCK_TIMEOUT_MS })
-        : config.AI_PROVIDER === 'ollama'
-          ? new OllamaProvider({ baseUrl: config.OLLAMA_BASE_URL, model: config.OLLAMA_MODEL, timeoutMs: config.OLLAMA_TIMEOUT_MS, numCtx: config.OLLAMA_NUM_CTX })
-          : null;
+  const provider: ModelProvider | null = overrides.provider !== undefined ? overrides.provider : createProvider(config);
   const ai = new AiService({
     provider,
-    providerName: provider ? (provider.name === 'ollama' ? 'ollama' : 'bedrock') : 'disabled',
-    region: provider?.name === 'ollama' ? `local (${config.OLLAMA_BASE_URL})` : provider ? (config.BEDROCK_REGION ?? config.AWS_REGION) : null,
+    providerName: provider ? (provider.name === 'scripted' ? 'bedrock' : provider.name) : 'disabled',
+    region:
+      provider?.name === 'ollama'
+        ? `local (${config.OLLAMA_BASE_URL})`
+        : provider?.name === 'groq'
+          ? `api (${new URL(config.GROQ_BASE_URL).host})`
+          : provider
+            ? (config.BEDROCK_REGION ?? config.AWS_REGION)
+            : null,
     runsPerMinute: config.AI_RUNS_PER_MINUTE,
     dashboard: (ctx) => dashboard(ctx, 30),
     inline: overrides.inlineAi ?? false,
-    minRunTimeoutSeconds: provider?.name === 'ollama' ? 240 : 0,
+    // Local models are slow; free-tier hosted models may wait on rate limits between calls.
+    minRunTimeoutSeconds: provider?.name === 'ollama' ? 240 : provider?.name === 'groq' ? 150 : 0,
   });
   // Load the local model into memory now so the first copilot run is not spent on a cold start.
   if (provider?.name === 'ollama') void ai.checkProvider();

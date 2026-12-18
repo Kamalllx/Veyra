@@ -21,7 +21,7 @@ export interface SessionUser {
 
 export interface FeatureFlags {
   aiEnabled: boolean;
-  aiProvider: 'bedrock' | 'ollama' | 'scripted' | 'disabled';
+  aiProvider: 'bedrock' | 'groq' | 'ollama' | 'scripted' | 'disabled';
   aiConfigured: boolean;
   aiModelId: string | null;
   eventDelivery: 'local' | 'sqs';

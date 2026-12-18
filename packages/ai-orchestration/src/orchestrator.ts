@@ -149,7 +149,7 @@ export async function orchestrate<C>(opts: {
       await step({
         node,
         kind: 'MODEL',
-        name: provider.modelId,
+        name: res.modelId ?? provider.modelId,
         status: 'OK',
         startedAt: new Date(t0).toISOString(),
         durationMs: Date.now() - t0,

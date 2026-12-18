@@ -19,6 +19,8 @@ x-api-env: &api-env
   # AI_PROVIDER=ollama uses a model served by Ollama on the host machine (local development).
   OLLAMA_BASE_URL: ${OLLAMA_DOCKER_URL:-http://host.docker.internal:11434}
   OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:9b}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Veyra@Demo2026}
   SEED_ALLOW_RESET: 'true'
 

@@ -158,7 +158,7 @@ function CopilotInner() {
         meta={
           <>
             <Pill tone={features.aiEnabled ? 'success' : 'neutral'} icon={Sparkles}>
-              {features.aiEnabled ? `${features.aiProvider === 'ollama' ? 'Local model (Ollama)' : 'Amazon Bedrock'} · ${features.aiModelId}` : 'AI provider not configured'}
+              {features.aiEnabled ? `${features.aiProvider === 'ollama' ? 'Local model (Ollama)' : features.aiProvider === 'groq' ? 'Groq' : 'Amazon Bedrock'} · ${features.aiModelId}` : 'AI provider not configured'}
             </Pill>
             <Pill tone="neutral" icon={ShieldCheck}>Drafts actions · people approve</Pill>
           </>

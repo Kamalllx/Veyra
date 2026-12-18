@@ -40,10 +40,12 @@ export interface ConverseResponse {
   content: ContentBlock[];
   usage: { inputTokens: number; outputTokens: number };
   latencyMs: number;
+  /** Model that actually served the call, when an adapter can route between models. */
+  modelId?: string;
 }
 
 export interface ModelProvider {
-  readonly name: 'bedrock' | 'ollama' | 'scripted';
+  readonly name: 'bedrock' | 'groq' | 'ollama' | 'scripted';
   readonly modelId: string;
   converse(req: ConverseRequest): Promise<ConverseResponse>;
 }
