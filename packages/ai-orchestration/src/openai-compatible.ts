@@ -23,6 +23,8 @@ export interface OpenAICompatibleOptions {
   fallbackModels?: string[];
   /** For reasoning models (gpt-oss): keeps hidden reasoning — and token usage — small. */
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /** Per-request input limit to plan for (free tiers reject larger requests outright). */
+  maxInputTokens?: number;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
@@ -78,6 +80,7 @@ export function parseResetMs(value: string | null | undefined): number | undefin
 export class OpenAICompatibleProvider implements ModelProvider {
   readonly name: 'groq';
   readonly modelId: string;
+  readonly maxInputTokens: number | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: NonNullable<OpenAICompatibleOptions['sleep']>;
   /** model → epoch ms until which it is known to be rate limited. Shared across runs. */
@@ -87,6 +90,7 @@ export class OpenAICompatibleProvider implements ModelProvider {
     if (!opts.apiKey) throw new ProviderError('NOT_CONFIGURED', `${opts.name} API key is not configured`);
     this.name = opts.name;
     this.modelId = opts.model;
+    this.maxInputTokens = opts.maxInputTokens;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.sleep = opts.sleep ?? defaultSleep;
   }
@@ -118,10 +122,12 @@ export class OpenAICompatibleProvider implements ModelProvider {
   }
 
   async converse(req: ConverseRequest): Promise<ConverseResponse> {
+    // Models whose per-request limit is below this request are skipped for this call only.
+    const tooSmall = new Set<string>();
     const models = this.candidates(req);
     const pick = () => {
       const now = Date.now();
-      return models.find((m) => (this.throttledUntil.get(m) ?? 0) <= now);
+      return models.find((m) => !tooSmall.has(m) && (this.throttledUntil.get(m) ?? 0) <= now);
     };
     const body: Record<string, unknown> & { model: string; temperature: number } = {
       model: models[0]!,
@@ -142,9 +148,12 @@ export class OpenAICompatibleProvider implements ModelProvider {
     for (;;) {
       const model = pick();
       if (!model) {
-        // Every candidate is throttled: wait for the earliest reset (bounded by the run deadline).
+        const usable = models.filter((m) => !tooSmall.has(m));
+        // Every model rejected the request as too large: the caller must send less context.
+        if (usable.length === 0) throw new ProviderError('CONTEXT_TOO_LARGE', 'The request was larger than the model accepts in one call');
+        // The rest are throttled: wait for the earliest reset (bounded by the run deadline).
         if (waits++ >= maxRetries) throw new ProviderError('THROTTLED', `${this.opts.name} rate limit reached (free tier); try again in a minute`, true);
-        const earliest = models.reduce((a, b) => ((this.throttledUntil.get(a) ?? 0) <= (this.throttledUntil.get(b) ?? 0) ? a : b));
+        const earliest = usable.reduce((a, b) => ((this.throttledUntil.get(a) ?? 0) <= (this.throttledUntil.get(b) ?? 0) ? a : b));
         await this.sleep(Math.min(Math.max((this.throttledUntil.get(earliest) ?? 0) - Date.now(), 250), 30_000) + 150, req.signal);
         this.throttledUntil.delete(earliest);
         continue;
@@ -167,13 +176,22 @@ export class OpenAICompatibleProvider implements ModelProvider {
         throw new ProviderError('UNAVAILABLE', `${this.opts.name} is not reachable`, true);
       }
       const json = (await res.json().catch(() => ({}))) as ChatResponse;
+      const rawMessage = json.error?.message ?? '';
+      if (res.status === 413 || /request too large|too many tokens|context.{0,20}length|maximum context/i.test(rawMessage)) {
+        tooSmall.add(model);
+        continue;
+      }
       if (res.status === 429) {
         const wait = parseResetMs(res.headers.get('retry-after')) ?? parseResetMs(res.headers.get('x-ratelimit-reset-tokens')) ?? 5000;
         this.throttledUntil.set(model, Date.now() + wait);
         continue;
       }
       if (!res.ok) {
-        const msg = (json.error?.message ?? `HTTP ${res.status}`).slice(0, 300);
+        // Provider messages can carry account identifiers and upsell text: keep a short, clean reason.
+        const msg = (rawMessage || `HTTP ${res.status}`)
+          .replace(/org_[A-Za-z0-9]+/g, '[org]')
+          .replace(/\s*(Need more tokens|Upgrade to|Visit https?:)[\s\S]*$/i, '')
+          .slice(0, 160);
         // A malformed tool call from the model: recover the arguments when the provider returns them.
         if (res.status === 400 && json.error?.code === 'tool_use_failed' && req.toolChoice?.kind === 'tool' && json.error.failed_generation) {
           const recovered = extractJsonObject(json.error.failed_generation);

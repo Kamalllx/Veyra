@@ -26,12 +26,20 @@ const envSchema = z.object({
   BEDROCK_MODEL_ID: z.string().default('global.anthropic.claude-haiku-4-5-20251001-v1:0'),
   BEDROCK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(25_000),
   AI_RUNS_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+  /**
+   * Demo deployments only: lets the sign-in page offer one-click evaluator access by publishing the
+   * seeded demo accounts and their shared password. Never enable for real data.
+   */
+  PUBLIC_DEMO_ACCESS: bool.default(false),
+  SEED_DEMO_PASSWORD: z.string().min(8).default('Veyra@Demo2026'),
   GROQ_API_KEY: z.string().optional(),
   GROQ_BASE_URL: z.url().default('https://api.groq.com/openai/v1'),
   GROQ_MODEL: z.string().default('openai/gpt-oss-120b'),
   /** Free-tier limits are per model: route with a small model, fall back across models when throttled. */
   GROQ_ROUTING_MODEL: z.string().default('openai/gpt-oss-20b'),
-  GROQ_FALLBACK_MODELS: z.string().default('qwen/qwen3.8-27b,openai/gpt-oss-20b'),
+  GROQ_FALLBACK_MODELS: z.string().default('openai/gpt-oss-20b,qwen/qwen3.8-27b'),
+  /** Free-tier per-request input cap is ~7–8k tokens per model; plan below it. */
+  GROQ_MAX_INPUT_TOKENS: z.coerce.number().int().min(2000).max(1_000_000).default(5600),
   GROQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(45_000),
   OLLAMA_BASE_URL: z.url().default('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default('qwen3.5:9b'),

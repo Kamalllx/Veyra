@@ -6,4 +6,5 @@ export * from './scripted.js';
 export * from './tools.js';
 export * from './specialists.js';
 export * from './grounding.js';
+export * from './context.js';
 export * from './orchestrator.js';

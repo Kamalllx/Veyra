@@ -26,6 +26,8 @@ x-api-env: &api-env
   AWS_REGION: ${AWS_REGION}
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD}
   SEED_ALLOW_RESET: 'true'
+  # Public demo with synthetic data: the sign-in page offers one-click evaluator access.
+  PUBLIC_DEMO_ACCESS: 'true'
 
 services:
   mongo:

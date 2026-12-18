@@ -23,6 +23,8 @@ x-api-env: &api-env
   GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
   SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Veyra@Demo2026}
   SEED_ALLOW_RESET: 'true'
+  # Synthetic demo stack: offer one-click evaluator sign-in on the login page.
+  PUBLIC_DEMO_ACCESS: ${PUBLIC_DEMO_ACCESS:-true}
 
 services:
   mongo:

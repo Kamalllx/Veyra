@@ -39,6 +39,7 @@ function createProvider(config: AppConfig): ModelProvider | null {
         fallbackModels: config.GROQ_FALLBACK_MODELS.split(',').map((m) => m.trim()).filter(Boolean),
         timeoutMs: config.GROQ_TIMEOUT_MS,
         reasoningEffort: 'low',
+        maxInputTokens: config.GROQ_MAX_INPUT_TOKENS,
       });
     case 'ollama':
       return new OllamaProvider({ baseUrl: config.OLLAMA_BASE_URL, model: config.OLLAMA_MODEL, timeoutMs: config.OLLAMA_TIMEOUT_MS, numCtx: config.OLLAMA_NUM_CTX });

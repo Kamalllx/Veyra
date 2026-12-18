@@ -12,6 +12,7 @@ import {
   ROUTE_REQUEST,
   normalizeFindingsInput,
   presentFindingsSchema,
+  unwrapToolInput,
   routeRequestSchema,
   toSpec,
   type PresentFindingsInput,
@@ -20,6 +21,7 @@ import {
 } from './tools.js';
 import { SPECIALISTS, SUPERVISOR_PROMPT } from './specialists.js';
 import { collectGroundTruth, groundText } from './grounding.js';
+import { compactForModel, estimateTokens, fitMessages } from './context.js';
 
 export interface OrchestrationBudget {
   maxModelCalls: number;
@@ -62,7 +64,7 @@ class DeadlineExceeded extends Error {}
 const nowIso = () => new Date().toISOString();
 
 /** Deterministic answer built only from evidence labels and values (used when the model fails). */
-export function evidenceDigest(evidence: EvidenceDto[]): PresentFindingsInput {
+export function evidenceDigest(evidence: EvidenceDto[], reason?: string): PresentFindingsInput {
   const describe = (e: EvidenceDto): string => {
     const d = e.data as Record<string, unknown> | null;
     const rows = Array.isArray(d?.rows) ? (d.rows as Record<string, unknown>[]) : [];
@@ -76,7 +78,7 @@ export function evidenceDigest(evidence: EvidenceDto[]): PresentFindingsInput {
   const items = shown.length ? shown : evidence.slice(0, 8);
   return {
     headline: items.length === 1 ? describe(items[0]!).split(' — ')[0]!.slice(0, 160) : `Here is what Veyra found (${items.length} results)`,
-    summary: `The records below were retrieved for your question ${items.map((e) => `[${e.id}]`).join(' ')}. The model did not write a summary, so they are listed as returned.`.slice(0, 1200),
+    summary: `The records below were retrieved for your question ${items.map((e) => `[${e.id}]`).join(' ')}. ${reason ? `The written summary is unavailable because ${reason}, so they are listed as returned.` : 'The model did not write a summary, so they are listed as returned.'}`.slice(0, 1200),
     findings: items.map((e) => ({ text: describe(e).slice(0, 400), evidenceIds: [e.id] })),
   };
 }
@@ -161,8 +163,25 @@ export async function orchestrate<C>(opts: {
     if (Date.now() >= deadline) throw new DeadlineExceeded('Run deadline reached');
     result.usage.modelCalls += 1;
     const t0 = Date.now();
+    // Stay inside the provider's per-request input limit by condensing earlier tool results.
+    const fixedChars = req.system.length + JSON.stringify(req.tools).length;
+    const limit = provider.maxInputTokens;
+    let condensedCount = limit ? fitMessages(req.messages, fixedChars, limit) : 0;
+    const send = () => provider.converse({ ...req, node, maxTokens: budget.maxTokensPerCall, signal: abort.signal });
     try {
-      const res = await provider.converse({ ...req, node, maxTokens: budget.maxTokensPerCall, signal: abort.signal });
+      let res: ConverseResponse;
+      try {
+        res = await send();
+      } catch (err) {
+        if (!(err instanceof ProviderError && err.code === 'CONTEXT_TOO_LARGE')) throw err;
+        // The provider's real limit was tighter than planned: condense harder and try once more.
+        const current = estimateTokens(fixedChars + JSON.stringify(req.messages).length);
+        condensedCount += fitMessages(req.messages, fixedChars, Math.floor(Math.min(limit ?? current, current) * 0.55));
+        res = await send();
+      }
+      if (condensedCount > 0) {
+        await step({ node, kind: 'POLICY', name: 'context_fit', status: 'OK', startedAt: new Date(t0).toISOString(), durationMs: 0, summary: `Condensed ${condensedCount} earlier tool result${condensedCount === 1 ? '' : 's'} to fit the model's per-request limit (full data stays in the evidence)` });
+      }
       result.usage.inputTokens += res.usage.inputTokens;
       result.usage.outputTokens += res.usage.outputTokens;
       const toolNames = res.content.filter((b) => b.type === 'toolUse').map((b) => (b as { name: string }).name);
@@ -264,7 +283,7 @@ export async function orchestrate<C>(opts: {
       }
       if (result.usage.toolCalls >= budget.maxToolCalls) return errorResult('BUDGET_EXHAUSTED', 'Tool call budget exhausted; present findings now', 'REJECTED');
       if (Date.now() >= deadline) throw new DeadlineExceeded('Run deadline reached');
-      const parsed = def.input.safeParse(use.input);
+      const parsed = def.input.safeParse(unwrapToolInput(use.input));
       if (!parsed.success) {
         return errorResult('INVALID_INPUT', `Invalid input: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'input'} ${i.message}`).join('; ').slice(0, 300)}`, 'ERROR');
       }
@@ -301,7 +320,7 @@ export async function orchestrate<C>(opts: {
           fieldsReturned: outcome.result && typeof outcome.result === 'object' && !Array.isArray(outcome.result) ? Object.keys(outcome.result as object) : undefined,
           records: outcome.records,
         });
-        return { type: 'toolResult', toolUseId: use.id, status: 'success', json: { evidenceIds: ids, summary: outcome.summary, result: outcome.result } };
+        return { type: 'toolResult', toolUseId: use.id, status: 'success', json: { evidenceIds: ids, summary: outcome.summary, result: compactForModel(outcome.result) } };
       } catch (err) {
         if (err instanceof DeadlineExceeded) throw err;
         const msg = (err as Error).message === 'TOOL_TIMEOUT' ? 'Tool timed out' : 'Tool failed unexpectedly';
@@ -407,6 +426,25 @@ export async function orchestrate<C>(opts: {
     await step({ node: 'validator', kind: 'POLICY', name: 'grounding', status: issues.length ? 'REJECTED' : 'OK', startedAt: nowIso(), durationMs: 0, summary: issues.length ? `${issues.length} grounding issue(s) corrected` : 'All figures and citations verified against evidence' });
     return finish(findings.clarificationQuestion ? 'NEEDS_CLARIFICATION' : 'SUCCEEDED', { answer });
   } catch (err) {
+    // If data was already retrieved, a provider outage, rate limit or time-out must not cost the
+    // user the answer: present the evidence itself (deterministic, labelled) instead of failing.
+    if ((err instanceof ProviderError || err instanceof DeadlineExceeded || err instanceof BudgetExhausted) && result.evidence.length > 0) {
+      const reason =
+        err instanceof DeadlineExceeded
+          ? 'the run reached its time budget'
+          : err instanceof BudgetExhausted
+            ? 'the run reached its model-call budget'
+            : err.code === 'THROTTLED'
+              ? 'the AI provider is rate-limited right now'
+              : 'the AI provider could not complete the request';
+      const digest = evidenceDigest(result.evidence, reason);
+      await step({ node: 'validator', kind: 'POLICY', name: 'evidence_summary', status: 'OK', startedAt: nowIso(), durationMs: 0, summary: `Answer assembled from the retrieved evidence because ${reason}` });
+      const actions: AgentAnswerDto['recommendedActions'] = [
+        ...result.proposalIds.map((p) => ({ label: 'Review proposal', href: `/intelligence/proposals/${p}`, kind: 'REVIEW_PROPOSAL' as const })),
+        ...result.actionIds.map((a) => ({ label: 'Review drafted action', href: `/copilot?action=${a}`, kind: 'REVIEW_ACTION' as const })),
+      ];
+      return finish('SUCCEEDED', { answer: { generatedFrom: 'EVIDENCE', headline: digest.headline, summary: digest.summary, findings: digest.findings, recommendedActions: actions } });
+    }
     if (err instanceof DeadlineExceeded) return finish('TIMED_OUT', { failureCode: 'TIMED_OUT', failureMessage: 'The run exceeded its time budget. Partial evidence is shown; deterministic tools remain available.' });
     if (err instanceof BudgetExhausted) return finish('FAILED', { failureCode: 'BUDGET_EXHAUSTED', failureMessage: err.message });
     if (err instanceof ProviderError) {

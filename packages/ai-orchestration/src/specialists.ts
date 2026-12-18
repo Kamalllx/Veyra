@@ -21,7 +21,8 @@ export const SPECIALISTS: Record<Exclude<AgentIntent, 'UNSUPPORTED'>, Specialist
   INVENTORY_INSIGHT: {
     intent: 'INVENTORY_INSIGHT',
     label: 'Inventory Intelligence',
-    role: `You are the Inventory Intelligence agent. Investigate stock availability, shortages, excess and in-flight transfers for the user's question. Use query_records for counts, totals and filtered lists that the other tools do not cover.${COMMON_RULES}`,
+    role: `You are the Inventory Intelligence agent. Investigate stock availability, shortages, excess and in-flight transfers for the user's question. Use query_records for counts, totals and filtered lists that the other tools do not cover.
+When the question names a category or family (e.g. "bearings", "chemicals") rather than one SKU, answer for ALL matching materials — do not ask which one. Use get_shortage_alerts and query_records (entity inventory with belowSafetyOnly, or skus from find_materials) to cover them together.${COMMON_RULES}`,
     tools: ['find_materials', 'list_warehouses', 'get_inventory_snapshot', 'get_shortage_alerts', 'list_active_transfers', 'query_records', 'get_transfer_policy'],
   },
   REBALANCE: {

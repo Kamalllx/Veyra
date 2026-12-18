@@ -36,6 +36,8 @@ const getDummyHash = () => (dummyHash ??= hashPassword('timing-equaliser-not-a-r
 export interface IdentityOptions {
   sessionTtlHours: number;
   cookieSecure: boolean;
+  /** Demo deployments: publish seeded demo accounts + password for one-click evaluator sign-in. */
+  demoAccess?: { password: string } | undefined;
   features: (orgId?: string) => Promise<FeatureFlags>;
 }
 
@@ -196,6 +198,28 @@ export function identityRoutes(api: ApiRouter, opts: IdentityOptions): void {
     body: loginInputSchema,
     middleware: [loginLimiter],
     handler: async ({ req, res, body }) => login(req as AuthedRequest, res, body, opts),
+  });
+  api.route({
+    method: 'get',
+    path: '/auth/demo-access',
+    summary: 'Demo deployments only: seeded demo accounts and their shared password for one-click evaluator sign-in',
+    tags: ['Auth'],
+    auth: 'public',
+    handler: async () => {
+      if (!opts.demoAccess) return { enabled: false, accounts: [] };
+      const ORDER: Record<string, number> = { ADMIN: 0, WAREHOUSE_MANAGER: 1, OPERATOR: 2, AUDITOR: 3 };
+      const users = await User.find({ email: /@veyra\.demo$/, active: true }).select({ email: 1, name: 1, role: 1, warehouseIds: 1 }).limit(20).lean<UserDoc[]>();
+      const codes = new Map((await Warehouse.find({ _id: { $in: users.flatMap((u) => u.warehouseIds) } }).select({ code: 1 }).lean()).map((w) => [w._id.toString(), w.code]));
+      const accounts = users
+        .sort((a, b) => (ORDER[a.role] ?? 9) - (ORDER[b.role] ?? 9) || a.email.localeCompare(b.email))
+        .map((u) => ({
+          email: u.email,
+          name: u.name,
+          role: u.role,
+          scope: u.warehouseIds.length ? u.warehouseIds.map((w) => codes.get(w.toString()) ?? '?').join(', ') : u.role === 'AUDITOR' ? 'Read-only, all sites' : 'All sites',
+        }));
+      return { enabled: true, password: opts.demoAccess.password, accounts };
+    },
   });
   api.route({
     method: 'post',

@@ -127,7 +127,7 @@ export function buildToolRegistry(): ToolRegistry<AgentToolContext> {
           const matches = rows.map((m) => ({ id: m._id.toString(), sku: m.sku, name: m.name, category: m.category, uom: m.uom, lotTracked: m.trackingMode === 'LOT' }));
           return {
             ok: true,
-            result: { matches, note: matches.length > 1 ? 'Several materials match; confirm which one unless the request is clearly about all of them.' : undefined },
+            result: { matches, note: matches.length > 1 ? 'Several materials match. If the user asked about a category or family, cover all of them; ask which one only when they clearly meant a single item.' : undefined },
             evidence: matches.map((m) => ({ kind: 'MATERIAL' as const, label: `${m.sku} — ${m.name}`, data: m })),
             summary: matches.length ? `${matches.length} material(s) match "${input.phrase}"` : `No material matches "${input.phrase}"`,
           };

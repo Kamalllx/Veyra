@@ -109,6 +109,27 @@ export const presentFindingsSchema = z.object({
 });
 export type PresentFindingsInput = z.infer<typeof presentFindingsSchema>;
 
+/**
+ * Some reasoning models (gpt-oss) occasionally wrap tool arguments in an envelope such as
+ * {"name": "commentary", "arguments": {...}}. Unwrap it (also when "arguments" is a JSON string)
+ * so the real arguments reach schema validation. Anything else is returned unchanged.
+ */
+export function unwrapToolInput(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const o = input as Record<string, unknown>;
+  const keys = Object.keys(o);
+  const inner = o.arguments ?? o.parameters ?? o.input;
+  if (inner === undefined || keys.some((k) => !['name', 'arguments', 'parameters', 'input', 'type'].includes(k))) return input;
+  if (typeof inner === 'string') {
+    try {
+      return JSON.parse(inner) as unknown;
+    } catch {
+      return input;
+    }
+  }
+  return inner && typeof inner === 'object' ? inner : input;
+}
+
 const citations = (s: string) => [...new Set(s.match(/E\d{1,3}/g) ?? [])].slice(0, 8);
 
 /**
@@ -116,7 +137,14 @@ const citations = (s: string) => [...new Set(s.match(/E\d{1,3}/g) ?? [])].slice(
  * one string, null optionals) so they reach strict schema validation. Content is never invented:
  * citations are only taken from the model's own text, and grounding still checks every figure.
  */
-export function normalizeFindingsInput(input: unknown): unknown {
+export function normalizeFindingsInput(raw: unknown): unknown {
+  let input = unwrapToolInput(raw);
+  // A bare list of findings, or a single finding sent as the whole answer.
+  if (Array.isArray(input)) input = { findings: input };
+  else if (input && typeof input === 'object') {
+    const o = input as Record<string, unknown>;
+    if (typeof o.text === 'string' && o.headline === undefined && o.summary === undefined && o.findings === undefined) input = { findings: [o] };
+  }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const v = { ...(input as Record<string, unknown>) };
   if (v.clarificationQuestion === null || v.clarificationQuestion === '') delete v.clarificationQuestion;

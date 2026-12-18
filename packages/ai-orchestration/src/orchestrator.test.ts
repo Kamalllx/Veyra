@@ -17,6 +17,10 @@ import {
   OpenAICompatibleProvider,
   parseResetMs,
   evidenceDigest,
+  compactForModel,
+  fitMessages,
+  unwrapToolInput,
+  type Message,
   type ConverseRequest,
 } from './index.js';
 
@@ -393,5 +397,145 @@ describe('grounding of dates and totals', () => {
     const truth = collectGroundTruth([{ rows: [{ group: 'HYD-01', count: 22 }, { group: 'BLR-01', count: 20 }, { group: 'PNQ-01', count: 13 }] }]);
     expect(groundText('55 transfers in total', truth).ungrounded).toEqual([]);
     expect(groundText('56 transfers in total', truth).ungrounded).toEqual(['56']);
+  });
+});
+
+describe('staying inside provider request limits', () => {
+  it('trims long tool results for the model', () => {
+    const big = { rows: Array.from({ length: 40 }, (_, i) => ({ code: `W-${i}`, note: 'x'.repeat(500) })) };
+    const out = compactForModel(big) as { rows: unknown[] };
+    expect(out.rows).toHaveLength(13);
+    expect(String(out.rows[12])).toMatch(/\+28 more/);
+    expect(JSON.stringify(out).length).toBeLessThanOrEqual(6000);
+  });
+
+  it('condenses the oldest tool results first until the request fits', () => {
+    const result = (id: string) => ({ type: 'toolResult' as const, toolUseId: id, status: 'success' as const, json: { evidenceIds: [id], summary: `s-${id}`, result: { blob: 'y'.repeat(4000) } } });
+    const msgs: Message[] = [
+      { role: 'user', content: [{ type: 'text', text: 'q' }] },
+      { role: 'assistant', content: [{ type: 'toolUse', id: 'a', name: 't', input: {} }] },
+      { role: 'user', content: [result('a')] },
+      { role: 'assistant', content: [{ type: 'toolUse', id: 'b', name: 't', input: {} }] },
+      { role: 'user', content: [result('b')] },
+    ];
+    const n = fitMessages(msgs, 3000, 3000);
+    expect(n).toBe(1);
+    expect((msgs[2]!.content[0] as { json: { condensed: boolean; summary: string } }).json).toMatchObject({ condensed: true, summary: 's-a' });
+    expect((msgs[4]!.content[0] as { json: { condensed?: boolean } }).json.condensed).toBeUndefined();
+  });
+
+  it('moves to another model when a request is too large, cleans provider messages, and reports CONTEXT_TOO_LARGE when none fits', async () => {
+    const used: string[] = [];
+    const tooLarge = (model: string) =>
+      new Response(JSON.stringify({ error: { message: `Request too large for model \`${model}\` in organization \`org_01abcDEF\` on tokens per minute (TPM): Limit 7000, Requested 7435. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com` } }), { status: 413 });
+    const fetchImpl = (async (_u: string, init: { body: string }) => {
+      const model = (JSON.parse(init.body) as { model: string }).model;
+      used.push(model);
+      if (model === 'small') return tooLarge(model);
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 5, completion_tokens: 1 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: 'k', model: 'small', fallbackModels: ['big'], timeoutMs: 1000, fetchImpl, maxInputTokens: 5600 });
+    expect(p.maxInputTokens).toBe(5600);
+    const r = await p.converse({ system: 's', node: 'n', maxTokens: 10, tools: [], messages: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }] });
+    expect(r.modelId).toBe('big');
+    expect(used).toEqual(['small', 'big']);
+
+    const onlySmall = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: 'k', model: 'small', timeoutMs: 1000, fetchImpl });
+    await expect(onlySmall.converse({ system: 's', node: 'n', maxTokens: 10, tools: [], messages: [] })).rejects.toMatchObject({ code: 'CONTEXT_TOO_LARGE' });
+
+    const bad = new OpenAICompatibleProvider({
+      name: 'groq',
+      baseUrl: 'https://groq.test',
+      apiKey: 'k',
+      model: 'm',
+      timeoutMs: 1000,
+      fetchImpl: (async () => new Response(JSON.stringify({ error: { message: 'Invalid tool schema for org_01abcDEF. Upgrade to Dev Tier today' } }), { status: 400 })) as unknown as typeof fetch,
+    });
+    const err = (await bad.converse({ system: 's', node: 'n', maxTokens: 10, tools: [], messages: [] }).catch((e: Error) => e)) as Error;
+    expect(err.message).not.toMatch(/org_|Upgrade/);
+  });
+
+  it('answers from evidence when the provider fails after data was retrieved, and condenses context to the provider limit', async () => {
+    class LimitedProvider extends ScriptedProvider {
+      readonly maxInputTokens = 1200;
+    }
+    const provider = new LimitedProvider((_req, call) => {
+      if (call === 0) return route('INVENTORY_INSIGHT');
+      if (call === 1) return reply.tool('get_inventory_snapshot', { materialId: 'm1' });
+      if (call === 2) return reply.tool('find_materials', { phrase: 'bearings' });
+      throw new ProviderError('THROTTLED', 'rate limited', true);
+    });
+    const r = await orchestrate({ provider, registry, budget, ctx: { calls: [] }, input: { prompt: 'x'.repeat(3000) }, specialists });
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.answer?.generatedFrom).toBe('EVIDENCE');
+    expect(r.answer?.summary).toMatch(/rate-limited/);
+    expect(r.failureCode).toBeUndefined();
+
+    const none = await orchestrate({
+      provider: new ScriptedProvider((_req, call) => {
+        if (call === 0) return route('INVENTORY_INSIGHT');
+        throw new ProviderError('THROTTLED', 'rate limited', true);
+      }),
+      registry,
+      budget,
+      ctx: { calls: [] },
+      input: { prompt: 'q' },
+      specialists,
+    });
+    expect(none.status).toBe('FAILED');
+    expect(none.failureCode).toBe('AI_THROTTLED');
+  });
+
+  it('retries once with a harder-condensed context when the provider says the request is too large', async () => {
+    let calls = 0;
+    class Strict extends ScriptedProvider {
+      readonly maxInputTokens = 100_000;
+    }
+    const provider = new Strict((req, call) => {
+      calls++;
+      if (call === 0) return route('INVENTORY_INSIGHT');
+      if (call === 1) return reply.tool('get_inventory_snapshot', { materialId: 'm1' });
+      const condensedAlready = JSON.stringify(req.messages).includes('"condensed":true');
+      if (call === 2 && !condensedAlready) throw new ProviderError('CONTEXT_TOO_LARGE', 'too large');
+      return reply.tool('present_findings', { headline: 'Pune is low', summary: 'Pune has 80 available [E1].', findings: [] });
+    });
+    const r = await orchestrate({ provider, registry, budget, ctx: { calls: [] }, input: { prompt: 'q' }, specialists });
+    expect(calls).toBeGreaterThanOrEqual(4);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.steps.some((s) => s.name === 'context_fit')).toBe(true);
+  });
+});
+
+describe('tool-call envelopes from reasoning models', () => {
+  it('unwraps {"name":"commentary","arguments":{...}} for the final answer and for tools', async () => {
+    const env = (args: unknown) => ({ name: 'commentary', arguments: args });
+    expect(unwrapToolInput(env({ a: 1 }))).toEqual({ a: 1 });
+    expect(unwrapToolInput({ name: 'x', arguments: '{"a":2}' })).toEqual({ a: 2 });
+    expect(unwrapToolInput({ name: 'x', other: 1, arguments: {} })).toEqual({ name: 'x', other: 1, arguments: {} });
+    const r = await orchestrate({
+      provider: new ScriptedProvider((_req, call) => {
+        if (call === 0) return route('INVENTORY_INSIGHT');
+        if (call === 1) return reply.tool('get_inventory_snapshot', env({ materialId: 'm1' }));
+        return reply.tool('present_findings', env({ headline: 'Pune is low', summary: 'Pune has 80 available [E1].', findings: [{ text: 'Pune 80', evidenceIds: ['E1'] }] }));
+      }),
+      registry,
+      budget,
+      ctx: { calls: [] },
+      input: { prompt: 'q' },
+      specialists,
+    });
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.answer).toMatchObject({ generatedFrom: 'MODEL', headline: 'Pune is low' });
+    expect(r.steps.filter((s) => s.status === 'ERROR')).toEqual([]);
+  });
+});
+
+describe('final-answer shape repair', () => {
+  it('accepts a single finding or a bare findings list as the whole answer', () => {
+    const one = presentFindingsSchema.parse(normalizeFindingsInput({ text: 'BOM-01 is out of stock on BRG-32210: 0 available.', evidenceIds: ['E7'] }));
+    expect(one).toMatchObject({ headline: 'BOM-01 is out of stock on BRG-32210: 0 available.', findings: [{ evidenceIds: ['E7'] }] });
+    const list = presentFindingsSchema.parse(normalizeFindingsInput([{ text: 'Pune is low', evidenceIds: ['E1'] }, { text: 'Chennai has surplus', evidenceIds: ['E2'] }]));
+    expect(list.findings).toHaveLength(2);
+    expect(list.summary).toBe('Pune is low Chennai has surplus');
   });
 });

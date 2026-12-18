@@ -61,7 +61,12 @@ export function createApp(deps: AppDeps): { app: Express; api: ApiRouter } {
   app.get(['/health/ready', '/api/health/ready'], ready);
 
   const api = new ApiRouter('/api/v1');
-  identityRoutes(api, { sessionTtlHours: config.SESSION_TTL_HOURS, cookieSecure: config.COOKIE_SECURE, features: deps.features });
+  identityRoutes(api, {
+    sessionTtlHours: config.SESSION_TTL_HOURS,
+    cookieSecure: config.COOKIE_SECURE,
+    features: deps.features,
+    demoAccess: config.PUBLIC_DEMO_ACCESS ? { password: config.SEED_DEMO_PASSWORD } : undefined,
+  });
   warehouseRoutes(api);
   catalogRoutes(api);
   inventoryRoutes(api);

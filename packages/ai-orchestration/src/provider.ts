@@ -47,6 +47,8 @@ export interface ConverseResponse {
 export interface ModelProvider {
   readonly name: 'bedrock' | 'groq' | 'ollama' | 'scripted';
   readonly modelId: string;
+  /** Hard per-request input limit (tokens). The orchestrator condenses context to stay under it. */
+  readonly maxInputTokens?: number;
   converse(req: ConverseRequest): Promise<ConverseResponse>;
 }
 
@@ -58,6 +60,7 @@ export type ProviderErrorCode =
   | 'MODEL_NOT_FOUND'
   | 'INVALID_REQUEST'
   | 'INVALID_RESPONSE'
+  | 'CONTEXT_TOO_LARGE'
   | 'NOT_CONFIGURED';
 
 export class ProviderError extends Error {
