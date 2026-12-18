@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Veyra asynchronous worker: outbox publication, SQS consumption, radar scans and maintenance",
   "scripts": {
-    "dev": "tsx watch --clear-screen=false src/main.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env --clear-screen=false src/main.ts",
     "build": "tsup",
     "start": "node dist/main.js",
-    "replay-dlq": "tsx src/replay-dlq.ts",
+    "replay-dlq": "tsx --env-file-if-exists=../../.env src/replay-dlq.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

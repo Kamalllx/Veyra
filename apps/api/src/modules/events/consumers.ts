@@ -190,3 +190,47 @@ export async function processEvent(eventId: string): Promise<ProcessResult> {
   }
   return { eventId, type: event.type, consumers: results };
 }
+
+/**
+ * Rebuilds the movement-daily read model for one organisation from the outbox (the event log),
+ * then marks those events as applied for the projection consumer. Used after bulk/backdated data
+ * loads (seeding) and as an operational recovery tool. Run while the worker is quiescent for the
+ * organisation, otherwise events applied concurrently could be counted twice.
+ */
+export async function rebuildMovementProjection(orgId: string): Promise<{ days: number; events: number }> {
+  const org = new Types.ObjectId(orgId);
+  const types = analyticsProjection.handles;
+  const events = await OutboxEvent.find({ orgId: org, type: { $in: types } }).select({ eventId: 1, type: 1, occurredAt: 1, payload: 1 }).lean<OutboxDoc[]>();
+  const byDay = new Map<string, { transfersCreated: number; transfersCompleted: number; adjustments: number; linesMoved: number; discrepancies: number }>();
+  let last = new Date(0);
+  for (const e of events) {
+    const day = new Date(e.occurredAt).toISOString().slice(0, 10);
+    const d = byDay.get(day) ?? { transfersCreated: 0, transfersCompleted: 0, adjustments: 0, linesMoved: 0, discrepancies: 0 };
+    if (e.type === 'TransferRequested') d.transfersCreated += 1;
+    if (e.type === 'TransferCompleted') {
+      d.transfersCompleted += 1;
+      d.linesMoved += Array.isArray(e.payload.lines) ? e.payload.lines.length : 0;
+    }
+    if (e.type === 'InventoryAdjusted') d.adjustments += 1;
+    if (e.type === 'DiscrepancyDetected') d.discrepancies += 1;
+    byDay.set(day, d);
+    if (e.occurredAt > last) last = new Date(e.occurredAt);
+  }
+  const now = new Date();
+  await runInTransaction(async (session) => {
+    await MovementDaily.deleteMany({ orgId: org }, { session });
+    if (byDay.size) {
+      await MovementDaily.insertMany([...byDay].map(([day, c]) => ({ orgId: org, day, ...c, updatedAt: now })), { session });
+    }
+    await ProjectionState.updateOne(
+      { orgId: org, name: 'movement-daily' },
+      { $set: { lastEventAt: last, lastProcessedAt: now, eventsApplied: events.length } },
+      { upsert: true, session },
+    );
+  });
+  const ops = events.map((e) => ({
+    updateOne: { filter: { consumer: analyticsProjection.name, eventId: e.eventId }, update: { $setOnInsert: { processedAt: now } }, upsert: true },
+  }));
+  for (let i = 0; i < ops.length; i += 1000) await ProcessedEvent.bulkWrite(ops.slice(i, i + 1000), { ordered: false });
+  return { days: byDay.size, events: events.length };
+}

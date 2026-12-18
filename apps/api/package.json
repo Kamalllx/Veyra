@@ -5,16 +5,16 @@
   "type": "module",
   "description": "Veyra transactional domain API (Express + MongoDB)",
   "scripts": {
-    "dev": "tsx watch --clear-screen=false src/main.ts",
-    "dev:db": "tsx src/scripts/dev-db.ts",
-    "seed": "tsx src/seed/run-seed.ts",
+    "dev": "tsx watch --env-file-if-exists=../../.env --clear-screen=false src/main.ts",
+    "dev:db": "tsx --env-file-if-exists=../../.env src/scripts/dev-db.ts",
+    "seed": "tsx --env-file-if-exists=../../.env src/seed/run-seed.ts",
     "build": "tsup",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "bench": "tsx src/scripts/benchmark.ts"
+    "bench": "tsx --env-file-if-exists=../../.env src/scripts/benchmark.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1193.0",

@@ -19,7 +19,7 @@ import { runRadarScan } from '../modules/intelligence/radar.js';
 import { Alert, Plan, Proposal } from '../modules/intelligence/intelligence.models.js';
 import { createRebalancePlan } from '../modules/intelligence/planning.js';
 import { confirmProposal, createProposal, expireProposals, rejectProposal } from '../modules/intelligence/proposals.js';
-import { processEvent } from '../modules/events/consumers.js';
+import { processEvent, rebuildMovementProjection } from '../modules/events/consumers.js';
 import { CARRIERS, DISTANCE_KM, LANE_OVERRIDES, MATERIALS, ORG, USERS, WAREHOUSES } from './data.js';
 
 const H = 3_600_000;
@@ -292,6 +292,9 @@ export async function seedDemo(opts: SeedOptions): Promise<SeedSummary> {
         times.complete = step(1, 6);
       }
     }
+    // Long lanes can push a short-age timeline past "now": shift it so it ends at least an hour ago.
+    const overshoot = cursor - (now - H);
+    if (overshoot > 0) for (const k of Object.keys(times)) times[k] = times[k]! - overshoot;
     await backdateTransfer(t.id, times);
     historical += 1;
   }
@@ -389,7 +392,10 @@ export async function seedDemo(opts: SeedOptions): Promise<SeedSummary> {
     await processEvent(e.eventId);
     await OutboxEvent.updateOne({ eventId: e.eventId }, { $set: { status: 'PROCESSED', processedAt: new Date() } });
   }
-  log(`Processed ${pending.length} outbox events into read models`);
+  // A running worker may have applied some events before they were backdated; rebuild the
+  // projection deterministically from the (now backdated) event log.
+  const rebuilt = await rebuildMovementProjection(orgId);
+  log(`Processed ${pending.length} pending outbox events; rebuilt analytics projection from ${rebuilt.events} events over ${rebuilt.days} days`);
 
   return {
     orgId,
