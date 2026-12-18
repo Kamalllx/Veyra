@@ -1,0 +1,83 @@
+name: Deploy
+
+# Deploys to AWS after CI passes on main. Authentication uses GitHub OIDC → IAM role
+# (infrastructure/aws/lib/ci-stack.ts); no long-lived AWS keys are stored anywhere.
+# Required repository configuration:
+#   secret   AWS_DEPLOY_ROLE_ARN   (output of the VeyraCi stack)
+#   variable AWS_REGION            (default ap-south-1)
+#   variable DEPLOY_ENABLED=true   (deployment is skipped until AWS is configured)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build, push and deploy
+    needs: ci
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and push images (immutable commit tags)
+        run: |
+          for app in api web worker; do
+            docker buildx build --platform linux/amd64 \
+              -f apps/$app/Dockerfile \
+              -t ${{ steps.ecr.outputs.registry }}/veyra-$app:$IMAGE_TAG \
+              --push .
+          done
+      - name: Deploy infrastructure and services
+        working-directory: infrastructure/aws
+        run: pnpm exec cdk deploy Veyra -c veyra:imageTag=$IMAGE_TAG --require-approval never --outputs-file cdk-outputs.json
+      - name: Wait for services to stabilise
+        run: |
+          CLUSTER=$(jq -r '.Veyra.ClusterName' infrastructure/aws/cdk-outputs.json)
+          aws ecs wait services-stable --cluster "$CLUSTER" --services \
+            $(jq -r '.Veyra.ApiServiceName' infrastructure/aws/cdk-outputs.json) \
+            $(jq -r '.Veyra.WebServiceName' infrastructure/aws/cdk-outputs.json) \
+            $(jq -r '.Veyra.WorkerServiceName' infrastructure/aws/cdk-outputs.json)
+      - name: Post-deployment smoke test
+        run: |
+          URL=$(jq -r '.Veyra.Url' infrastructure/aws/cdk-outputs.json)
+          echo "Smoke testing $URL"
+          for i in $(seq 1 20); do
+            if curl -fsS "$URL/api/health/ready" | grep -q '"ready"'; then break; fi
+            sleep 15
+          done
+          curl -fsS "$URL/api/health/ready"
+          curl -fsS -o /dev/null -w "login page %{http_code}\n" "$URL/login"
+          code=$(curl -s -o /dev/null -w "%{http_code}" "$URL/api/v1/transfers")
+          test "$code" = "401" || { echo "Expected 401 for unauthenticated API call, got $code"; exit 1; }
+      # ECS deployment circuit breakers roll back failed task revisions automatically. To roll back a
+      # healthy-but-bad release, re-run this workflow on the previous commit (images are immutable by SHA).

@@ -1,0 +1,130 @@
+{
+  "generatedAt": "2026-12-18T03:15:34.835Z",
+  "environment": {
+    "host": "win32 10.0.26300",
+    "cpu": "Intel(R) Core(TM) Ultra 9 275HX × 24",
+    "memoryGb": 34,
+    "node": "v24.18.0",
+    "mongodb": "8.3.16",
+    "topology": "single-node replica set on the same machine; requests in-process via supertest (no network hop)"
+  },
+  "dataset": {
+    "transfers": 10175,
+    "bulkHistoricalTransfers": 10000,
+    "warehouses": 8,
+    "materials": 30,
+    "note": "Bulk historical transfers are inserted directly (no ledger) to load list/search queries; all measured commands run the full transactional path."
+  },
+  "results": [
+    {
+      "name": "GET /transfers (admin, first page of 25, newest)",
+      "samples": 150,
+      "p50": 9.4,
+      "p95": 15.7,
+      "p99": 20.4
+    },
+    {
+      "name": "GET /transfers (manager-scoped, status filter)",
+      "samples": 150,
+      "p50": 8,
+      "p95": 12.8,
+      "p99": 18.4
+    },
+    {
+      "name": "GET /transfers (search by SKU prefix)",
+      "samples": 150,
+      "p50": 40.1,
+      "p95": 55.1,
+      "p99": 64.8
+    },
+    {
+      "name": "GET /transfers (page 5 via keyset cursor)",
+      "samples": 40,
+      "p50": 39.6,
+      "p95": 48.2,
+      "p99": 52.7
+    },
+    {
+      "name": "GET /inventory (network, 200 positions)",
+      "samples": 150,
+      "p50": 7.2,
+      "p95": 12.6,
+      "p99": 15.7
+    },
+    {
+      "name": "GET /dashboard (30-day KPIs)",
+      "samples": 150,
+      "p50": 30.8,
+      "p95": 59.5,
+      "p99": 84.7
+    },
+    {
+      "name": "GET /alerts (active)",
+      "samples": 150,
+      "p50": 4.9,
+      "p95": 7.1,
+      "p99": 8.7
+    },
+    {
+      "name": "POST /intelligence/rebalance (single destination)",
+      "samples": 150,
+      "p50": 7.8,
+      "p95": 11.4,
+      "p99": 22
+    },
+    {
+      "name": "POST /intelligence/rebalance (network min-cost flow)",
+      "samples": 150,
+      "p50": 7.5,
+      "p95": 16.4,
+      "p99": 22.7
+    },
+    {
+      "name": "POST /intelligence/simulate (one move)",
+      "samples": 150,
+      "p50": 4.2,
+      "p95": 6,
+      "p99": 8.8
+    },
+    {
+      "name": "POST transfer create (transactional command)",
+      "samples": 60,
+      "p50": 15.5,
+      "p95": 25.7,
+      "p99": 25.9
+    },
+    {
+      "name": "POST transfer approve (transactional command)",
+      "samples": 60,
+      "p50": 15.8,
+      "p95": 25.3,
+      "p99": 27.9
+    },
+    {
+      "name": "POST transfer dispatch (transactional command)",
+      "samples": 60,
+      "p50": 12.8,
+      "p95": 18.8,
+      "p99": 22.1
+    },
+    {
+      "name": "POST transfer receive (transactional command)",
+      "samples": 60,
+      "p50": 11.6,
+      "p95": 19.5,
+      "p99": 28.4
+    },
+    {
+      "name": "POST transfer complete (transactional command)",
+      "samples": 60,
+      "p50": 14.8,
+      "p95": 25.8,
+      "p99": 32.3
+    }
+  ],
+  "concurrency": {
+    "parallelApprovalsOnOnePosition": 40,
+    "succeeded": 40,
+    "wallClockMs": 1786
+  }
+}
