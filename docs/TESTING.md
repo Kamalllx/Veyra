@@ -16,6 +16,8 @@
 | **Total automated** | `pnpm test` | **138** | **pass** |
 | End-to-end (Playwright, real UI) | `pnpm test:e2e` | 2 | pass — against dev servers **and** the production Docker Compose stack |
 
+**GitHub Actions** (run 50218166668, ubuntu-latest): verify job (lint, typecheck, all tests, builds, `cdk synth`) ✓ · image builds api/web/worker ✓ · Docker Compose + Playwright E2E ✓. The deploy job is skipped until `DEPLOY_ENABLED=true`.
+
 Integration tests run against a real MongoDB **replica set** (mongodb-memory-server, or `TEST_MONGODB_URI`), one isolated database per test file.
 
 ## What the critical tests prove

@@ -18,6 +18,7 @@ _Last updated: 2026-12-18_
 | Production Docker images, Compose stack | all images built; **E2E passed against the Compose stack** |
 | AWS CDK infrastructure, GitHub Actions CI and OIDC deploy | `cdk synth`, 8 infrastructure assertions |
 | Performance | measured benchmark on 10k transfers (`benchmarks/README.md`) |
+| Continuous integration | first GitHub Actions run green on all jobs, including Compose E2E on Linux |
 
 ## Implemented, not verified live (blocked externally)
 
