@@ -1,5 +1,23 @@
 # Deployment guide (AWS)
 
+## Current production: the lite stack (ADR 0015)
+
+Live at **https://veyra-16-4-83-154.sslip.io**.
+
+```bash
+# one-time
+pnpm --filter @veyra/infrastructure-aws exec cdk bootstrap aws://<account>/ap-south-1
+aws ssm put-parameter --region ap-south-1 --name /veyra/groq-api-key --type SecureString --value <key>
+pnpm --filter @veyra/infrastructure-aws exec cdk deploy VeyraLite          # add -c veyra:liteCdn=true once CloudFront is allowed
+
+# every release (build → push to ECR → SSM rollout → health wait → smoke test)
+pnpm deploy:aws                    # --seed-if-empty on first deploy, --reset-demo to restore demo data
+```
+
+Operations: `aws ssm start-session --target <InstanceId>` (no SSH), logs in CloudWatch `/veyra/lite`, daily EBS snapshots (7 kept). Switch the copilot to Bedrock with `aws ssm put-parameter --name /veyra/lite/ai-provider --value bedrock --overwrite` plus Bedrock access for the instance role, then `pnpm deploy:aws --skip-build`. Teardown: `cdk destroy VeyraLite` (the instance, EIP, ECR repos and log group are removed; snapshots stay until deleted).
+
+The sections below describe the full Fargate topology (ADR 0010).
+
 > **Status:** infrastructure code, images and pipelines are complete and verified locally (`cdk synth`, infrastructure assertions, all three images built and E2E-tested under Docker Compose). **No AWS resources have been provisioned**: the AWS CLI session on the build machine had expired and provisioning billable resources requires the account owner's approval. Follow the steps below to deploy.
 
 ## 0. Prerequisites and cost check

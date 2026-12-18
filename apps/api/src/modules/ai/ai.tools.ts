@@ -95,7 +95,7 @@ function draftOutcome(d: ActionDraftDoc): ToolOutcome {
       ...data,
       note:
         d.approval.mode === 'SELF'
-          ? 'Draft shown to the user as an approval card. Nothing has changed yet; it runs only when they approve.'
+          ? 'Draft shown to the user as an approval card. The user who asked is allowed to do this and approves it themselves in the card — do not say anyone else must approve. Nothing has changed yet.'
           : `Draft routed for approval to: ${data.approval.approvers.join(', ')}. Nothing has changed yet.`,
     },
     evidence: [{ kind: 'ACTION' as const, label: d.title, data }],

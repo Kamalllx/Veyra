@@ -25,7 +25,7 @@ Moving material between warehouses looks simple until two requests compete for t
 | Transfer status management | Versioned workflow: Requested → Approved (reserved) → Dispatched → Received/Discrepancy → Completed; Reject; Cancel | 22 domain tests, 32 lifecycle/concurrency tests |
 | Update warehouse stock on completion | One transaction: debit source + release reservation + credit destination + ledger + audit + event | fault-injection rollback test, ledger replay |
 | Transfer list/history | Search, filters, sort, cursor pagination, CSV export, timeline, ledger and audit per transfer | tests, E2E |
-| Live URL · repo · README | AWS CDK + CI/CD ready; **not deployed yet** (see [Deployment](#deployment)) · this repository · this file | — |
+| Live URL · repo · README | **https://veyra-16-4-83-154.sslip.io** (AWS, see [Deployment](#deployment)) · this repository · this file | smoke test in `pnpm deploy:aws` |
 
 Full mapping: [docs/REQUIREMENTS_TRACEABILITY.md](docs/REQUIREMENTS_TRACEABILITY.md).
 
@@ -137,6 +137,8 @@ Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEM
 | ![Rebalancer](docs/screenshots/09-rebalancer.png) | ![Copilot](docs/screenshots/12-copilot.png) |
 | ![Traceability](docs/screenshots/14-traceability.png) | ![Analytics](docs/screenshots/15-analytics.png) |
 
+The interface takes its cues from macOS: a menu bar with working menus, a windowed workspace with traffic lights (close → Control tower, minimise → sidebar, zoom → full window), a System Settings-style sidebar, a Dock with magnification, Spotlight search (⌘/Ctrl K), translucent materials, critically damped page and dialog transitions, a lock-screen sign-in with a user switcher, and full light/dark appearance that follows the system. Motion and transparency respect `prefers-reduced-motion` / `prefers-reduced-transparency`.
+
 All 22 screens: sign-in · control tower · warehouses · warehouse detail · materials · inventory explorer · stock adjustment · transfer creation · transfer history · transfer detail & timeline · traceability · discrepancies · shortage radar · rebalancer · what-if simulation · Operations Copilot · proposal review · agent run history · analytics · audit log · users & warehouse access · settings (policy, routes, system health, account). Plus a command palette (Ctrl/⌘ K), notification centre, live-update indicator, light/dark themes ([dark](docs/screenshots/22-dark-dashboard.png)) and responsive layouts ([mobile](docs/screenshots/21-mobile-dashboard.png), [all screenshots](docs/screenshots/)).
 
 ## Inventory consistency guarantees
@@ -161,12 +163,12 @@ Supervisor → specialist (Inventory Intelligence · Optimization · Transfer Pl
 
 ```bash
 pnpm lint && pnpm typecheck     # ESLint (0 warnings) + strict TypeScript across all workspaces
-pnpm test                       # 155 automated tests (integration tests use a real MongoDB replica set)
+pnpm test                       # 165 automated tests (integration tests use a real MongoDB replica set)
 pnpm test:e2e                   # Playwright against a running, freshly seeded stack
 pnpm --filter @veyra/api bench  # latency benchmark (10k transfers)
 ```
 
-Results on 2026-12-18: **155/155 automated tests passed** (contracts 13, domain 22, optimization 16, AI orchestration 14, worker 4, infrastructure 8, API integration 78 incl. 8 concurrency, 13 AI-evaluation scenarios and 14 copilot-action tests); **2/2 E2E flows passed** against both the dev servers and the production Docker Compose stack. Benchmark: list/inventory/optimiser p95 ≤ 17 ms, search and dashboard p95 ≤ 60 ms, transactional commands p50 12–16 ms (in-process, no network). See [docs/TESTING.md](docs/TESTING.md) and [docs/benchmarks](docs/benchmarks/README.md).
+Results on 2026-12-18: **165/165 automated tests passed** (contracts 13, domain 22, optimization 16, AI orchestration 18, worker 4, infrastructure 14, API integration 78 incl. 8 concurrency, 13 AI-evaluation scenarios and 14 copilot-action tests); **2/2 E2E flows passed** against both the dev servers and the production Docker Compose stack. Benchmark: list/inventory/optimiser p95 ≤ 17 ms, search and dashboard p95 ≤ 60 ms, transactional commands p50 12–16 ms (in-process, no network). See [docs/TESTING.md](docs/TESTING.md) and [docs/benchmarks](docs/benchmarks/README.md).
 
 AI evaluation uses deterministic scripted model turns against the real tools and database — it verifies the safety envelope, not live model quality.
 
@@ -174,7 +176,9 @@ AI evaluation uses deterministic scripted model turns against the real tools and
 
 `infrastructure/aws` (CDK, TypeScript) defines: VPC (2 AZs, private app subnets), ECR repositories, three ECS Fargate services with circuit-breaker rollback, an ALB with `/api/*` routing behind CloudFront (HTTPS; the ALB rejects requests without CloudFront's secret header), Cloud Map for the private worker→API channel, SQS + DLQ, Secrets Manager, a Bedrock policy limited to one model, CloudWatch logs/metric filters/alarms, and a GitHub OIDC deploy role. `.github/workflows/ci.yml` runs lint, typecheck, tests, builds, image builds and Compose-based E2E; `deploy.yml` pushes SHA-tagged images, runs `cdk deploy`, waits for stability and smoke-tests the live URL.
 
-**Status: not deployed.** The AWS CLI session on the build machine had expired and provisioning billable resources requires the account owner's approval. Everything needed is in [docs/deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md); no live URL is claimed.
+**Live: https://veyra-16-4-83-154.sslip.io** (sign in with any demo account below; data is synthetic and can be reset).
+
+It runs on the cost-minimal **`VeyraLite`** stack ([ADR 0015](docs/adr/0015-lite-production-topology.md)): one EC2 `t3.small` running the same production images with Docker Compose and a MongoDB replica set on encrypted EBS, Caddy with an automatic Let's Encrypt certificate, private ECR, SSM SecureString secrets, CloudWatch logs, daily EBS snapshots, no SSH (SSM only). The copilot uses **Groq** (`openai/gpt-oss-120b`) because Bedrock and CloudFront are not yet enabled for the AWS account; both are one setting away. Deploy with `pnpm deploy:aws` after `cdk deploy VeyraLite`. The full Fargate/ALB/CloudFront topology above remains the scale-out design. Runbook: [docs/deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md).
 
 ## Known limitations
 

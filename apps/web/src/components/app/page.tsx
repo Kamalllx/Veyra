@@ -63,7 +63,7 @@ export function Section({ title, description, actions, children, className }: { 
 
 export function Field({ label, htmlFor, error, hint, children, className }: { label: string; htmlFor?: string; error?: string; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('grid content-start gap-1.5', className)}>
       <label htmlFor={htmlFor} className="text-[13px] font-medium">
         {label}
       </label>

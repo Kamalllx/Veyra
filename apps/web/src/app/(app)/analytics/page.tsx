@@ -14,7 +14,7 @@ import { DataTable } from '@/components/app/data-table';
 import { MaterialCombobox } from '@/components/app/pickers';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/overlays';
 
-const tooltipStyle = { background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 };
+const tooltipStyle = { background: 'var(--material-thick)', backdropFilter: 'blur(30px) saturate(180%)', border: 'none', borderRadius: 10, boxShadow: '0 0 0 0.5px var(--material-border), 0 8px 24px -6px rgb(0 0 0 / 0.25)', fontSize: 12 };
 const axis = { fontSize: 11, fill: 'var(--muted-foreground)' };
 const STATUS_COLOR: Record<string, string> = {
   COMPLETED: 'var(--success)',
@@ -106,7 +106,7 @@ export default function AnalyticsPage() {
                     <XAxis type="number" allowDecimals={false} tick={axis} tickLine={false} axisLine={false} />
                     <YAxis type="category" dataKey="label" tick={axis} tickLine={false} axisLine={false} width={86} />
                     <ChartTooltip contentStyle={tooltipStyle} cursor={{ fill: 'var(--muted)' }} />
-                    <Bar dataKey="count" name="Transfers" radius={[0, 4, 4, 0]}>
+                    <Bar dataKey="count" name="Transfers" radius={[0, 6, 6, 0]} barSize={16}>
                       {a.statusBreakdown.map((s) => (
                         <Cell key={s.status} fill={STATUS_COLOR[s.status] ?? 'var(--chart-2)'} />
                       ))}
@@ -133,9 +133,9 @@ export default function AnalyticsPage() {
                     <ChartTooltip contentStyle={tooltipStyle} cursor={{ fill: 'var(--muted)' }} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Bar dataKey="Available" stackId="s" fill="var(--chart-1)" />
-                    <Bar dataKey="Reserved" stackId="s" fill="var(--chart-5)" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="Safety" fill="var(--chart-3)" opacity={0.55} />
-                    <Bar dataKey="Target" fill="var(--muted-foreground)" opacity={0.35} />
+                    <Bar dataKey="Reserved" stackId="s" fill="var(--chart-5)" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Safety" fill="var(--chart-3)" opacity={0.55} radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Target" fill="var(--muted-foreground)" opacity={0.35} radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               )}

@@ -140,7 +140,7 @@ export default function DashboardPage() {
                   <CartesianGrid vertical={false} stroke="var(--border)" />
                   <XAxis dataKey="day" tickFormatter={(d: string) => d.slice(5)} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} minTickGap={24} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }} tickLine={false} axisLine={false} />
-                  <ChartTooltip contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }} />
+                  <ChartTooltip contentStyle={{ background: 'var(--material-thick)', backdropFilter: 'blur(30px) saturate(180%)', border: 'none', borderRadius: 10, boxShadow: '0 0 0 0.5px var(--material-border), 0 8px 24px -6px rgb(0 0 0 / 0.25)', fontSize: 12 }} />
                   <Area type="monotone" dataKey="transfersCompleted" name="Completed" stroke="var(--chart-1)" fill="url(#g1)" strokeWidth={2} />
                   <Area type="monotone" dataKey="transfersCreated" name="Requested" stroke="var(--chart-2)" fill="transparent" strokeWidth={1.5} />
                   <Area type="monotone" dataKey="adjustments" name="Adjustments" stroke="var(--chart-3)" fill="transparent" strokeWidth={1.5} strokeDasharray="4 3" />

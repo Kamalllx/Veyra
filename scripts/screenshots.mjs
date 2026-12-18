@@ -86,6 +86,15 @@ if (!filter || filter === 'mobile') {
   await mobile.close();
 }
 
+if (!filter || filter === 'dark') {
+  const dark = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark', storageState: await context.storageState() });
+  const dp = await dark.newPage();
+  await dp.goto(`${BASE}/dashboard`);
+  await dp.waitForTimeout(3000);
+  await dp.screenshot({ path: `${OUT}/22-dark-dashboard.png` });
+  await dark.close();
+}
+
 await browser.close();
 if (errors.length) {
   console.log('\nBrowser errors:');

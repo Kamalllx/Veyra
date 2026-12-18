@@ -51,7 +51,7 @@
   /* Materials (Apple "vibrancy" approximations) */
   --material-thin: rgb(255 255 255 / 0.58);
   --material-regular: rgb(246 246 248 / 0.78);
-  --material-thick: rgb(250 250 252 / 0.9);
+  --material-thick: rgb(248 248 250 / 0.94);
   --material-menubar: rgb(246 246 248 / 0.62);
   --material-border: rgb(0 0 0 / 0.09);
   --material-highlight: rgb(255 255 255 / 0.7);
@@ -108,7 +108,7 @@
 
   --material-thin: rgb(44 44 48 / 0.55);
   --material-regular: rgb(38 38 42 / 0.74);
-  --material-thick: rgb(34 34 38 / 0.88);
+  --material-thick: rgb(36 36 40 / 0.93);
   --material-menubar: rgb(28 28 32 / 0.55);
   --material-border: rgb(255 255 255 / 0.1);
   --material-highlight: rgb(255 255 255 / 0.08);

@@ -5,16 +5,16 @@
 | Contracts (quantities, money, request schemas) | `pnpm --filter @veyra/contracts test` | 13 | pass |
 | Domain (workflow definition, authorization, stock math, receipts) | `pnpm --filter @veyra/domain test` | 22 | pass |
 | Optimization (spec scenario, min-cost flow vs brute force, simulation) | `pnpm --filter @veyra/optimization test` | 16 | pass |
-| AI orchestration (graph, budgets, grounding, provider errors, output repair, Ollama adapter) | `pnpm --filter @veyra/ai-orchestration test` | 14 | pass |
+| AI orchestration (graph, budgets, grounding, provider errors, output repair, Ollama and Groq adapters, rate-limit fallback) | `pnpm --filter @veyra/ai-orchestration test` | 18 | pass |
 | Worker (local/SQS delivery loops) | `pnpm --filter @veyra/worker test` | 4 | pass |
-| Infrastructure (CDK assertions) | `pnpm --filter @veyra/infrastructure-aws test` | 8 | pass |
+| Infrastructure (CDK assertions: Fargate stack and both lite TLS modes) | `pnpm --filter @veyra/infrastructure-aws test` | 14 | pass |
 | API integration — lifecycle, failures, idempotency, security | `apps/api/test/transfer-lifecycle.test.ts` | 24 | pass |
 | API integration — concurrency | `apps/api/test/concurrency.test.ts` | 8 | pass |
 | API integration — radar, optimiser, simulation, proposals, analytics | `apps/api/test/intelligence.test.ts` | 13 | pass |
 | API integration — outbox, leasing, consumers, DLQ, replay | `apps/api/test/events.test.ts` | 6 | pass |
 | AI evaluation (scripted model, real tools + DB) | `apps/api/test/ai-evaluation.test.ts` | 13 | pass |
 | Copilot actions — drafts, approval routing, execution as approver, stale/expired/withdrawn drafts, query transparency, scoped NL queries, traceability | `apps/api/test/ai-actions.test.ts` | 14 | pass |
-| **Total automated** | `pnpm test` | **155** | **pass** |
+| **Total automated** | `pnpm test` | **165** | **pass** |
 | End-to-end (Playwright, real UI) | `pnpm test:e2e` | 2 | pass — against dev servers **and** the production Docker Compose stack |
 
 **GitHub Actions** (run 50218166668, ubuntu-latest): verify job (lint, typecheck, all tests, builds, `cdk synth`) ✓ · image builds api/web/worker ✓ · Docker Compose + Playwright E2E ✓. The deploy job is skipped until `DEPLOY_ENABLED=true`.
@@ -42,6 +42,10 @@ Bedrock could not be exercised: every model in every region returns `ValidationE
 | "How many transfers did each warehouse send in the last 30 days?" (admin) | `query_records` with `lastDays: 30`, grouped by warehouse; a total the model computed itself was redacted as unverified |
 
 Typical run time 25–65 s on this hardware. Earlier live runs exposed three defects that are now fixed and covered by tests: approver roles mislabelled by the model, `present_findings` sent with string findings, and relative dates without a reference date.
+
+## Production checks (https://veyra-16-4-83-154.sslip.io)
+
+After `pnpm deploy:aws` on 2026-12-18: all five containers healthy; `GET /api/health/ready` 200 and `/login` 200 through Caddy; certificate issued by Let's Encrypt (valid to 2027-03-18); login, transfer list and the server-sent event stream verified over HTTPS; live copilot runs on Groq — an operator's damage report drafted and routed to the Pune manager/admin (4.2 s), a traceability question answered from the ledger (14.4 s).
 
 ## Not covered by automation
 
