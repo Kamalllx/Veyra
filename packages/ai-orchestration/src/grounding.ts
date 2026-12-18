@@ -4,6 +4,8 @@
  * numbers are reported and redacted so the UI never shows an unverified figure as fact.
  */
 
+/** Dates and times are not figures: ISO dates/timestamps, clock times and "18 Dec" / "Dec 18". */
+const DATE_TIME = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2}\b/g;
 const IDENTIFIER = /\b[A-Za-z]+[A-Za-z0-9]*[-_/.]?[A-Za-z0-9-_/.]*\d[A-Za-z0-9-_/.]*\b/g;
 const NUMBER = /(?<![A-Za-z\d.])\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|(?<![A-Za-z\d.])\d+(?:\.\d+)?/g;
 
@@ -39,6 +41,13 @@ export function collectGroundTruth(values: unknown[]): Set<string> {
     }
     if (Array.isArray(v)) {
       for (const x of v) visit(x, key, depth + 1);
+      // Column totals of tabular evidence (e.g. "80 transfers in total") are verifiable figures.
+      const sums = new Map<string, number>();
+      for (const row of v) {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+        for (const [k, x] of Object.entries(row as Record<string, unknown>)) if (typeof x === 'number' && Number.isFinite(x)) sums.set(k, (sums.get(k) ?? 0) + x);
+      }
+      if (v.length > 1) for (const total of sums.values()) add(total);
       return;
     }
     if (typeof v === 'object') for (const [k, x] of Object.entries(v as Record<string, unknown>)) visit(x, k, depth + 1);
@@ -56,7 +65,11 @@ export function groundText(text: string, truth: Set<string>): GroundingResult {
   const ungrounded: string[] = [];
   // Mask identifiers (SKUs, warehouse codes, transfer numbers, evidence ids) before scanning numbers.
   const masks: string[] = [];
-  const masked = text.replace(IDENTIFIER, (m) => {
+  const mask = (m: string) => {
+    masks.push(m);
+    return `${masks.length - 1}`;
+  };
+  const masked = text.replace(DATE_TIME, mask).replace(IDENTIFIER, (m) => {
     masks.push(m);
     return `\uE000${masks.length - 1}\uE001`;
   });

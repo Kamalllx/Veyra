@@ -16,6 +16,7 @@ import {
   OllamaProvider,
   OpenAICompatibleProvider,
   parseResetMs,
+  evidenceDigest,
   type ConverseRequest,
 } from './index.js';
 
@@ -328,5 +329,69 @@ describe('OpenAI-compatible adapter (Groq)', () => {
     const p = new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: 'bad', model: 'm', timeoutMs: 1000, fetchImpl });
     await expect(p.converse(req)).rejects.toMatchObject({ code: 'ACCESS_DENIED' });
     expect(() => new OpenAICompatibleProvider({ name: 'groq', baseUrl: 'https://groq.test', apiKey: '', model: 'm', timeoutMs: 1000 })).toThrow(/not configured/);
+  });
+});
+
+describe('final answer robustness', () => {
+  const runWith = (script: (req: ConverseRequest, call: number) => ReturnType<typeof reply.text>) =>
+    orchestrate({ provider: new ScriptedProvider(script), registry, budget, ctx: { calls: [] }, input: { prompt: 'Pune stock?' }, specialists });
+
+  it('repairs a final answer that omits the headline', async () => {
+    const r = await runWith((_req, call) => {
+      if (call === 0) return route('INVENTORY_INSIGHT');
+      if (call === 1) return reply.tool('get_inventory_snapshot', { materialId: 'm1' });
+      return reply.tool('present_findings', { summary: 'Pune has 80 available. Safety stock is 150 [E1].', findings: [] });
+    });
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.answer).toMatchObject({ generatedFrom: 'MODEL', headline: 'Pune has 80 available.' });
+  });
+
+  it('retries an invalid final answer once with the validation error', async () => {
+    let sawError = false;
+    const r = await runWith((req, call) => {
+      if (call === 0) return route('INVENTORY_INSIGHT');
+      if (call === 1) return reply.tool('get_inventory_snapshot', { materialId: 'm1' });
+      if (call === 2) return reply.text('Done.');
+      if (call === 3) return reply.tool('present_findings', { findings: [], headline: 1 });
+      sawError = JSON.stringify(req.messages).includes('present_findings call was invalid');
+      return reply.tool('present_findings', { headline: 'Pune is low', summary: 'Pune has 80 available [E1].', findings: [] });
+    });
+    expect(sawError).toBe(true);
+    expect(r.status).toBe('SUCCEEDED');
+    expect(r.answer?.headline).toBe('Pune is low');
+  });
+
+  it('assembles the answer from evidence when the model never produces a valid one, and fails only without data', async () => {
+    const withData = await runWith((_req, call) => {
+      if (call === 0) return route('INVENTORY_INSIGHT');
+      if (call === 1) return reply.tool('get_inventory_snapshot', { materialId: 'm1' });
+      return reply.tool('present_findings', { nonsense: true });
+    });
+    expect(withData.status).toBe('SUCCEEDED');
+    expect(withData.answer?.generatedFrom).toBe('EVIDENCE');
+    expect(withData.answer?.findings[0]).toMatchObject({ evidenceIds: ['E1'] });
+    expect(withData.steps.some((s) => s.name === 'evidence_summary')).toBe(true);
+
+    const noData = await runWith((_req, call) => (call === 0 ? route('INVENTORY_INSIGHT') : reply.tool('present_findings', { nonsense: true })));
+    expect(noData.status).toBe('FAILED');
+    expect(noData.failureCode).toBe('NO_ANSWER');
+  });
+
+  it('summarises grouped query evidence with its values', () => {
+    const d = evidenceDigest([{ id: 'E1', kind: 'QUERY', tool: 'query_records', label: 'transfers by warehouse: 2 group(s)', capturedAt: '', data: { rows: [{ group: 'HYD-01', count: 22 }, { group: 'BLR-01', count: 20 }] } }]);
+    expect(d.findings[0]!.text).toBe('transfers by warehouse: 2 group(s) — HYD-01: 22, BLR-01: 20');
+  });
+});
+
+describe('grounding of dates and totals', () => {
+  it('does not treat dates and times as figures', () => {
+    const g = groundText('Between 2026-11-18 and 2026-12-18, at 14:30 on 18 Dec (Dec 18), 22 left.', collectGroundTruth([{ count: 22 }]));
+    expect(g.ungrounded).toEqual([]);
+  });
+
+  it('accepts column totals of tabular evidence but not arbitrary numbers', () => {
+    const truth = collectGroundTruth([{ rows: [{ group: 'HYD-01', count: 22 }, { group: 'BLR-01', count: 20 }, { group: 'PNQ-01', count: 13 }] }]);
+    expect(groundText('55 transfers in total', truth).ungrounded).toEqual([]);
+    expect(groundText('56 transfers in total', truth).ungrounded).toEqual(['56']);
   });
 });

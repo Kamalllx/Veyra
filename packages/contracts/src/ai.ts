@@ -169,6 +169,8 @@ export interface AgentFindingDto {
 }
 
 export interface AgentAnswerDto {
+  /** MODEL: written by the model and validated. EVIDENCE: assembled deterministically from evidence. */
+  generatedFrom?: 'MODEL' | 'EVIDENCE' | undefined;
   headline: string;
   summary: string;
   findings: AgentFindingDto[];

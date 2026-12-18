@@ -64,6 +64,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/overlays';
 import { SeverityBadge } from './display';
+import { ThinkingOrb } from './thinking-orb';
 
 // ------------------------------------------------------------------------------ navigation model
 
@@ -878,11 +879,13 @@ function Spotlight({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     } as NavItem,
     ...items,
   ].filter((i) => !q || i.label.toLowerCase().includes(q.toLowerCase()));
+  const canAsk = q.trim().length >= 3 && user.role !== 'AUDITOR';
   const values = [
     ...tItems.map((t) => `t-${t.id}`),
     ...mItems.map((m) => `m-${m.id}`),
     ...wItems.map((w) => `w-${w.id}`),
     ...pItems.map((i) => `p-${i.href}`),
+    ...(canAsk ? ['ask-copilot'] : []),
   ];
   const active = values.includes(selected) ? selected : (values[0] ?? '');
   const row =
@@ -1006,6 +1009,16 @@ function Spotlight({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
                     {i.label}
                   </Command.Item>
                 ))}
+              </Command.Group>
+            )}
+            {canAsk && (
+              <Command.Group heading="Operations Copilot" className={heading}>
+                <Command.Item value="ask-copilot" onSelect={() => go(`/copilot?prompt=${encodeURIComponent(q.trim())}`)} className={row}>
+                  <ThinkingOrb state="breathing" size={24} />
+                  <span className="truncate">
+                    Ask Copilot: <span className="font-medium">“{q.trim()}”</span>
+                  </span>
+                </Command.Item>
               </Command.Group>
             )}
           </Command.List>

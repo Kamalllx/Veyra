@@ -33,6 +33,7 @@ import { SPECIALIST_LABELS, type ActionDraftDto, type AgentRunDto, type AgentSte
 import { api, errorMessage } from '@/lib/api';
 import { cn, dateTime, relativeTime, titleCase } from '@/lib/utils';
 import { Callout, Money, Pill, Qty } from './display';
+import { ORB_LABEL, ThinkingOrb, orbStateForRun } from './thinking-orb';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/primitives';
 
@@ -618,31 +619,41 @@ const STATUS: Record<AgentRunDto['status'], { icon: LucideIcon; label: string; t
 export function RunCard({ run }: { run: AgentRunDto }) {
   const s = STATUS[run.status];
   const working = run.status === 'QUEUED' || run.status === 'RUNNING';
-  const lastStep = run.steps[run.steps.length - 1];
+  const orb = orbStateForRun(run);
+  const lastTool = [...run.steps].reverse().find((st) => st.kind === 'TOOL');
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm text-primary-foreground">{run.prompt}</div>
       </div>
       <div className="flex gap-3">
-        <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center app-icon rounded-full bg-[linear-gradient(135deg,#5e7bff_0%,#a855f7_55%,#ec4899_100%)] text-white">
-          <Bot className="size-4" aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md border bg-card p-4">
+        <ThinkingOrb state={orb} size={34} className="mt-0.5" />
+        <div className="min-w-0 flex-1 space-y-3 rounded-2xl rounded-tl-md bg-card p-4 shadow-card">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <Pill tone={s.tone} icon={s.icon} className={working ? '[&_svg]:animate-spin' : ''}>
               {s.label}
             </Pill>
             {run.intent && <Pill tone="info">{run.specialist ?? SPECIALIST_LABELS[run.intent]}</Pill>}
+            {run.answer?.generatedFrom === 'EVIDENCE' && (
+              <Pill tone="info" icon={Database}>
+                Answer assembled from evidence
+              </Pill>
+            )}
             {run.answer && (run.groundingIssues.length === 0 ? <Pill tone="success" icon={ShieldCheck}>Figures verified against evidence</Pill> : <Pill tone="warning" icon={ShieldX}>{run.groundingIssues.length} unverified item(s) removed</Pill>)}
             <span className="text-muted-foreground">{dateTime(run.createdAt)}</span>
           </div>
 
           {working && (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" />
-              {lastStep ? `${lastStep.kind === 'TOOL' ? 'Running' : 'Thinking:'} ${lastStep.name.startsWith('global.') || lastStep.name.includes('.') ? 'model' : lastStep.name}…` : 'Routing your request…'}
-            </p>
+            <div className="flex items-center gap-2.5 rounded-xl bg-foreground/[0.035] px-3 py-2.5" aria-live="polite">
+              <ThinkingOrb state={orb} size={20} />
+              <span className="bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--foreground)_50%,var(--muted-foreground)_100%)] bg-[length:200%_100%] bg-clip-text text-[13px] font-medium text-transparent [animation:shimmer_2.2s_linear_infinite]">
+                {ORB_LABEL[orb]}…
+              </span>
+              {lastTool && <span className="truncate font-mono text-[11.5px] text-muted-foreground">{lastTool.name}</span>}
+              <span className="ml-auto text-[11.5px] text-muted-foreground tabular-nums">
+                {run.usage.toolCalls} tool{run.usage.toolCalls === 1 ? '' : 's'} · {run.usage.modelCalls} model call{run.usage.modelCalls === 1 ? '' : 's'}
+              </span>
+            </div>
           )}
 
           {(run.status === 'FAILED' || run.status === 'TIMED_OUT') && (

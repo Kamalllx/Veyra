@@ -74,12 +74,15 @@ export function createApp(deps: AppDeps): { app: Express; api: ApiRouter } {
   app.get('/api/openapi.json', (_req, res) => {
     res.json(openapi);
   });
-  app.use(
-    '/api/docs',
-    helmet({ contentSecurityPolicy: { directives: { 'script-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:'] } } }),
-    swaggerUi.serve,
-    swaggerUi.setup(openapi, { customSiteTitle: 'Veyra API', swaggerOptions: { withCredentials: true } }),
-  );
+  // Swagger UI is served at the exact path /api/docs (no trailing-slash redirect, which loops behind
+  // the Next.js proxy) with absolute asset URLs; the assets and init script come from /api/docs/*.
+  const docsOptions = { customSiteTitle: 'Veyra API', swaggerOptions: { withCredentials: true } };
+  const docsSecurity = helmet({ contentSecurityPolicy: { directives: { 'script-src': ["'self'", "'unsafe-inline'"], 'img-src': ["'self'", 'data:'] } } });
+  const docsHtml = swaggerUi.generateHTML(openapi, docsOptions).replace(/(href|src)="\.\//g, '$1="/api/docs/');
+  app.get(['/api/docs', '/api/docs/'], docsSecurity, (_req, res) => {
+    res.type('html').send(docsHtml);
+  });
+  app.use('/api/docs', docsSecurity, swaggerUi.serveFiles(openapi, docsOptions));
 
   app.use(
     '/api',

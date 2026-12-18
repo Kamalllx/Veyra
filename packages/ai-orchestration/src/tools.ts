@@ -144,6 +144,18 @@ export function normalizeFindingsInput(input: unknown): unknown {
       return item;
     });
   }
+  // Missing headline/summary: derive them from the model's own text (never invent content).
+  const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
+  const findingTexts = Array.isArray(v.findings) ? (v.findings as { text?: unknown }[]).map((f) => text(f?.text)).filter(Boolean) : [];
+  if (text(v.headline).length < 3) {
+    const source = text(v.summary) || findingTexts[0] || '';
+    const first = source.split(/(?<=[.!?])\s+/)[0] ?? '';
+    if (first.length >= 3) v.headline = first.slice(0, 160);
+  } else v.headline = text(v.headline).slice(0, 160);
+  if (text(v.summary).length < 3) {
+    const source = findingTexts.join(' ') || text(v.headline);
+    if (source.length >= 3) v.summary = source.slice(0, 1200);
+  } else v.summary = text(v.summary).slice(0, 1200);
   return v;
 }
 

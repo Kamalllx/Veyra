@@ -11,6 +11,7 @@ import { cn, relativeTime } from '@/lib/utils';
 import { PageHeader } from '@/components/app/page';
 import { Callout, Pill } from '@/components/app/display';
 import { ActionCard, RunCard } from '@/components/app/copilot-run';
+import { ThinkingOrb } from '@/components/app/thinking-orb';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/primitives';
 import { useAuth } from '@/components/app/auth';
@@ -218,9 +219,7 @@ function CopilotInner() {
             )}
             {!threadId ? (
               <div className="mx-auto max-w-2xl py-8 text-center">
-                <div className="mx-auto mb-3 flex size-11 items-center justify-center app-icon rounded-full bg-[linear-gradient(135deg,#5e7bff_0%,#a855f7_55%,#ec4899_100%)] text-white">
-                  <Bot className="size-5" />
-                </div>
+                <ThinkingOrb state="breathing" size={72} className="mx-auto mb-4" label="Operations Copilot is ready" />
                 <h2 className="text-lg font-semibold">How can I help with operations?</h2>
                 <p className="mt-1 text-sm text-muted-foreground">I investigate with tools scoped to your access and show every query I run. When you ask me to do something — raise a transfer, report damage, record a receipt — I draft it with an impact preview and route it to whoever is allowed to approve it. Nothing changes until a person approves.</p>
                 <div className="mt-6 space-y-4 text-left">

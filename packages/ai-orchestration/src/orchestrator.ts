@@ -61,6 +61,26 @@ class DeadlineExceeded extends Error {}
 
 const nowIso = () => new Date().toISOString();
 
+/** Deterministic answer built only from evidence labels and values (used when the model fails). */
+export function evidenceDigest(evidence: EvidenceDto[]): PresentFindingsInput {
+  const describe = (e: EvidenceDto): string => {
+    const d = e.data as Record<string, unknown> | null;
+    const rows = Array.isArray(d?.rows) ? (d.rows as Record<string, unknown>[]) : [];
+    if (rows.length && rows[0] && 'group' in rows[0]) {
+      const parts = rows.slice(0, 12).map((r) => `${String(r.group)}: ${String(r.display ?? r.count)}`);
+      return `${e.label} — ${parts.join(', ')}`;
+    }
+    return e.label;
+  };
+  const shown = evidence.filter((e) => e.kind !== 'MATERIAL' && e.kind !== 'WAREHOUSE').slice(0, 8);
+  const items = shown.length ? shown : evidence.slice(0, 8);
+  return {
+    headline: items.length === 1 ? describe(items[0]!).split(' — ')[0]!.slice(0, 160) : `Here is what Veyra found (${items.length} results)`,
+    summary: `The records below were retrieved for your question ${items.map((e) => `[${e.id}]`).join(' ')}. The model did not write a summary, so they are listed as returned.`.slice(0, 1200),
+    findings: items.map((e) => ({ text: describe(e).slice(0, 400), evidenceIds: [e.id] })),
+  };
+}
+
 const CLAIMS_EXECUTION = /\b(approved|executed|completed|posted|written off|created|done|dispatched|received)\b/i;
 const PENDING_WORDS = /\b(await\w*|pending|draft\w*|requires?|needs?|for approval|to approve)\b/i;
 
@@ -307,17 +327,40 @@ export async function orchestrate<C>(opts: {
       const last = messages[messages.length - 1]!;
       if (last.role === 'user') last.content.push(instruction);
       else messages.push({ role: 'user', content: [instruction] });
-      try {
-        const res = await callModel('presenter', { system: specialist.role, messages, tools: toolSpecs, toolChoice: { kind: 'tool', name: PRESENT_FINDINGS } });
-        const use = res.content.find((b): b is Extract<ContentBlock, { type: 'toolUse' }> => b.type === 'toolUse' && b.name === PRESENT_FINDINGS);
-        if (use) await runTool(use);
-      } catch (err) {
-        if (!(err instanceof BudgetExhausted)) throw err;
+      // Up to two attempts; the second one sees the validation error of the first.
+      for (let attempt = 0; attempt < 2 && !final; attempt++) {
+        try {
+          const res = await callModel('presenter', { system: specialist.role, messages, tools: toolSpecs, toolChoice: { kind: 'tool', name: PRESENT_FINDINGS } });
+          messages.push({ role: 'assistant', content: res.content.length ? res.content : [{ type: 'text', text: '(no content)' }] });
+          const use = res.content.find((b): b is Extract<ContentBlock, { type: 'toolUse' }> => b.type === 'toolUse' && b.name === PRESENT_FINDINGS);
+          if (!use) {
+            messages.push({ role: 'user', content: [{ type: 'text', text: 'You must call present_findings now.' }] });
+            continue;
+          }
+          const outcome = await runTool(use);
+          if (!final) {
+            messages.push({
+              role: 'user',
+              content: [outcome, { type: 'text', text: 'That present_findings call was invalid (see the error). Call present_findings again with "headline" (string), "summary" (string) and "findings" (array of {text, evidenceIds}).' }],
+            });
+          }
+        } catch (err) {
+          if (!(err instanceof BudgetExhausted)) throw err;
+          break;
+        }
       }
     }
-    const findings = final as PresentFindingsInput | null;
+    let findings = final as PresentFindingsInput | null;
+    let generatedFrom: AgentAnswerDto['generatedFrom'] = 'MODEL';
+    if (!findings && result.evidence.length > 0) {
+      // The data was retrieved but the model never produced a valid answer: present the evidence
+      // itself, assembled deterministically, rather than failing the run.
+      findings = evidenceDigest(result.evidence);
+      generatedFrom = 'EVIDENCE';
+      await step({ node: 'validator', kind: 'POLICY', name: 'evidence_summary', status: 'OK', startedAt: nowIso(), durationMs: 0, summary: 'The model did not return a valid final answer; the answer was assembled directly from the retrieved evidence' });
+    }
     if (!findings) {
-      return finish('FAILED', { failureCode: 'NO_ANSWER', failureMessage: 'The model did not return structured findings within the run budget. Evidence gathered so far is shown.' });
+      return finish('FAILED', { failureCode: 'NO_ANSWER', failureMessage: 'The model did not return structured findings within the run budget, and no data was retrieved.' });
     }
 
     // ------------------------------------------------------------------ VALIDATE
@@ -354,6 +397,7 @@ export async function orchestrate<C>(opts: {
       headline = `Awaiting approval — ${headline.replace(CLAIMS_EXECUTION, 'drafted')}`.slice(0, 160);
     }
     const answer: AgentAnswerDto = {
+      generatedFrom,
       headline: ground(headline),
       summary: ground(findings.summary),
       findings: validFindings,
