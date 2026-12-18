@@ -7,7 +7,7 @@ export async function login(page: Page, email: string): Promise<void> {
   await page.goto('/login');
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByRole('heading', { name: 'Control tower' })).toBeVisible();
 }
