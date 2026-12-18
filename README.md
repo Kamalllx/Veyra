@@ -20,7 +20,99 @@ Veyra manages warehouses, materials, inventory and stock transfers with financia
 
 ## Contents
 
-[Problem](#problem) · [Assignment coverage](#assignment-coverage) · [What makes it different](#what-makes-it-different) · [Architecture](#architecture) · [Stack](#technology-stack) · [Run locally](#run-locally) · [Demo accounts](#demo-accounts) · [Sample test flow](#sample-test-flow) · [Inventory guarantees](#inventory-consistency-guarantees) · [AI orchestration](#ai-orchestration) · [Testing](#testing-and-results) · [Deployment](#deployment) · [Limitations](#known-limitations) · [Docs](#documentation)
+[Run locally](#run-locally) | [Demo accounts](#demo-accounts) | [Sample test flow](#sample-test-flow) | [Problem](#problem) | [Assignment coverage](#assignment-coverage) | [Architecture](#architecture) | [Stack](#technology-stack) | [Testing](#testing-and-results) | [CI/CD](#cicd-pipeline) | [Deployment](#deployment) | [Docs](#documentation)
+
+## Run locally
+
+You can [try the hosted demo](https://veyra-16-4-83-154.sslip.io) without installing anything. To run Veyra locally, first clone the repository and open its root directory:
+
+```bash
+git clone https://github.com/Kamalllx/Veyra.git
+cd Veyra
+```
+
+### Option A — Docker Compose
+
+Install and start Docker Desktop or Docker Engine with the Compose plugin. From the repository root, build and start the services, then populate them with synthetic demo data:
+
+```bash
+docker compose up -d --build --wait
+docker compose run --rm api node dist/seed.js --reset
+```
+
+Open [http://localhost:3000](http://localhost:3000) and sign in as `admin@veyra.demo` with password `Veyra@Demo2026`. The first build may take several minutes. Run `docker compose down` to stop the services.
+
+> The seed command with `--reset` clears existing application data before recreating the demo dataset. Use it only when you want to replace that data.
+
+Ports are configurable (`WEB_PORT`, `API_PORT`, `MONGO_PORT`). The copilot uses Amazon Bedrock when AWS credentials with model access are available to the API container (see the commented volume in `docker-compose.yml`). For local development without Bedrock, install [Ollama](https://ollama.com), `ollama pull qwen3.5:9b`, and put `AI_PROVIDER=ollama` in `.env` before `docker compose up` — runs are then labelled *Local model (Ollama)*. With `AI_PROVIDER=disabled` everything except the copilot works.
+
+### Option B — Dev servers (hot reload)
+
+Requirements: Node ≥ 22.12 (24 recommended) and pnpm 10. No separate MongoDB installation is needed: `pnpm dev:db` starts a local replica set.
+
+Install dependencies and create the environment file:
+
+```bash
+pnpm install
+cp .env.example .env              # optional; defaults work for local development
+```
+
+Start the database in a terminal and leave it running:
+
+```bash
+pnpm dev:db
+```
+
+In a second terminal, from the repository root, seed the database and start the app:
+
+```bash
+pnpm seed -- --reset
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) and sign in with the demo admin account above. Stop each process with `Ctrl+C` in its terminal. The reset warning above also applies to `pnpm seed -- --reset`.
+
+- App: http://localhost:3000 · API docs: http://localhost:4000/api/docs · OpenAPI: `/api/openapi.json`
+- Health: `/health/live`, `/health/ready`
+
+### Environment variables
+
+See [.env.example](.env.example). Key ones: `MONGODB_URI` (replica set required), `INTERNAL_SERVICE_TOKEN` (strong secret in production — the API refuses the dev default), `ALLOWED_ORIGINS`, `COOKIE_SECURE`, `AI_PROVIDER` (`bedrock`|`ollama`|`groq`|`disabled`), `AWS_REGION`, `BEDROCK_MODEL_ID`, `EVENT_DELIVERY` (`local`|`sqs`), `SQS_QUEUE_URL`, `SEED_DEMO_PASSWORD`.
+
+### Seed data
+
+`pnpm seed -- --reset` creates a deterministic synthetic network: 8 Indian warehouse sites, 52 route assumptions, 30 industrial materials (bearings, fasteners, lot-tracked steel coils in kg, hazmat chemicals in litres, cables in metres), ~160 stock positions, 140 historical and 14 in-flight transfers (overdue, delayed in transit, discrepancies), proposal history, and the golden **BRG-6205 Pune shortage**. History is produced by the real command handlers (so every balance has ledger, audit and event trails) and then shifted into the past.
+
+## Demo accounts
+
+Synthetic data only. The default seed password is **`Veyra@Demo2026`**. The lite deployment script initializes the same default in SSM if no password is already configured; an existing or rotated password can differ. The public demo also offers quick sign-in.
+
+| Email | Role | Scope |
+|---|---|---|
+| admin@veyra.demo | Operations admin | all sites |
+| pune.manager@veyra.demo | Warehouse manager | PNQ-01 |
+| blr.manager@veyra.demo | Warehouse manager | BLR-01 |
+| chennai.manager@veyra.demo | Warehouse manager | MAA-01 |
+| west.manager@veyra.demo / north.manager@veyra.demo / hyd.manager@veyra.demo | Warehouse managers | BOM+AMD / DEL+CCU / HYD |
+| pune.operator@veyra.demo | Operator | PNQ-01 |
+| auditor@veyra.demo | Auditor | read-only |
+
+## Sample test flow
+
+Try this transfer on a freshly seeded local installation or in the hosted demo. Sign in as **admin** first. On the shared demo, use unique warehouse and material codes in place of the examples below.
+
+1. **Create a warehouse and material.** Open *Warehouses* and create `NSK-01` (Nashik). Open *Materials* and create `DEMO-SPACER` with unit `PCS`.
+2. **Add stock.** Open *Inventory*, choose *Adjust stock*, and record an opening balance of **1,000** `DEMO-SPACER` units at `NSK-01`. The position should show 1,000 on hand.
+3. **Request a transfer.** Open *Transfers* and create a transfer from `NSK-01` to the seeded warehouse `BLR-01`, with **300** `DEMO-SPACER` units. Submit it: the transfer is `REQUESTED` and no stock is reserved yet.
+4. **Approve and dispatch.** Open the transfer and select **Approve & reserve**. The source still has 1,000 on hand, but 300 are reserved and 700 are available. Select **Mark dispatched** and enter the requested shipping details.
+5. **Receive and complete.** Select **Record receipt**, confirm the received quantity, then select **Complete & reconcile**. The transfer becomes `COMPLETED`.
+6. **Verify the result.** In *Inventory*, `NSK-01` now has **700** units and `BLR-01` has **300**. Open the transfer timeline, ledger and audit tabs to inspect the reservation and source and destination movements. The transfer also appears in the completed transfer list.
+
+### Try the shortage radar
+
+On a freshly seeded dataset, sign in as `pune.manager@veyra.demo` using the same default password. Open *Shortage radar*, find the `BRG-6205` shortage at `PNQ-01`, and select **Find donors**. Review the suggested transfer from `BLR-01`, create a proposal and confirm it. Sign in as `blr.manager@veyra.demo` to approve and dispatch, then return as the Pune manager to receive and complete it. Seeded quantities and suggestions may differ on the shared demo as other people use it.
+
+On a shared demo, use unique warehouse and material codes for the first flow; seeded quantities in the second flow can change as others use the app. Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEMO.md](docs/DEMO.md).
 
 ## Problem
 
@@ -80,66 +172,6 @@ Details: [High-level design](docs/ARCHITECTURE.md) · [Low-level design](docs/ar
 | Async | Transactional outbox, worker service, Amazon SQS + DLQ, MongoDB change streams → SSE |
 | Infra | Docker (multi-stage, non-root), Docker Compose, AWS CDK (ECS Fargate, ECR, ALB, CloudFront, SQS, Cloud Map, Secrets Manager, CloudWatch, IAM), GitHub Actions with OIDC |
 | Quality | Vitest, Supertest, mongodb-memory-server replica sets, Playwright, ESLint 10 (flat), Prettier, `aws-cdk-lib/assertions` |
-
-## Run locally
-
-### Option A — Docker Compose (closest to production)
-
-```bash
-docker compose up -d --build --wait
-docker compose run --rm api node dist/seed.js --reset
-open http://localhost:3000
-```
-
-Ports are configurable (`WEB_PORT`, `API_PORT`, `MONGO_PORT`). The copilot uses Amazon Bedrock when AWS credentials with model access are available to the API container (see the commented volume in `docker-compose.yml`). For local development without Bedrock, install [Ollama](https://ollama.com), `ollama pull qwen3.5:9b`, and put `AI_PROVIDER=ollama` in `.env` before `docker compose up` — runs are then labelled *Local model (Ollama)*. With `AI_PROVIDER=disabled` everything except the copilot works.
-
-### Option B — Dev servers (hot reload)
-
-Requirements: Node ≥ 22.12 (24 recommended), pnpm 10, Docker *or* nothing extra (a replica set can run in-process).
-
-```bash
-pnpm install
-cp .env.example .env              # optional; defaults work for local development
-pnpm dev:db                       # MongoDB replica set on 127.0.0.1:27018 (no Docker needed); keep running
-pnpm seed -- --reset              # synthetic demo data (~25 s)
-pnpm dev                          # api :4000 (+ internal :4001), worker, web :3000
-```
-
-- App: http://localhost:3000 · API docs: http://localhost:4000/api/docs · OpenAPI: `/api/openapi.json`
-- Health: `/health/live`, `/health/ready`
-
-### Environment variables
-
-See [.env.example](.env.example). Key ones: `MONGODB_URI` (replica set required), `INTERNAL_SERVICE_TOKEN` (strong secret in production — the API refuses the dev default), `ALLOWED_ORIGINS`, `COOKIE_SECURE`, `AI_PROVIDER` (`bedrock`|`ollama`|`groq`|`disabled`), `AWS_REGION`, `BEDROCK_MODEL_ID`, `EVENT_DELIVERY` (`local`|`sqs`), `SQS_QUEUE_URL`, `SEED_DEMO_PASSWORD`.
-
-### Seed data
-
-`pnpm seed -- --reset` creates a deterministic synthetic network: 8 Indian warehouse sites, 52 route assumptions, 30 industrial materials (bearings, fasteners, lot-tracked steel coils in kg, hazmat chemicals in litres, cables in metres), ~160 stock positions, 140 historical and 14 in-flight transfers (overdue, delayed in transit, discrepancies), proposal history, and the golden **BRG-6205 Pune shortage**. History is produced by the real command handlers (so every balance has ledger, audit and event trails) and then shifted into the past.
-
-## Demo accounts
-
-Synthetic data only. The default seed password is **`Veyra@Demo2026`**. The lite deployment script initializes the same default in SSM if no password is already configured; an existing or rotated password can differ. The public demo also offers quick sign-in.
-
-| Email | Role | Scope |
-|---|---|---|
-| admin@veyra.demo | Operations admin | all sites |
-| pune.manager@veyra.demo | Warehouse manager | PNQ-01 |
-| blr.manager@veyra.demo | Warehouse manager | BLR-01 |
-| chennai.manager@veyra.demo | Warehouse manager | MAA-01 |
-| west.manager@veyra.demo / north.manager@veyra.demo / hyd.manager@veyra.demo | Warehouse managers | BOM+AMD / DEL+CCU / HYD |
-| pune.operator@veyra.demo | Operator | PNQ-01 |
-| auditor@veyra.demo | Auditor | read-only |
-
-## Sample test flow
-
-1. **admin** → *Warehouses* → New `NSK-01`; *Materials* → New `DEMO-SPACER` (PCS).
-2. *Inventory* → Adjust stock → Opening balance 1000 at NSK-01.
-3. *Transfers* → New: NSK-01 → BLR-01, 300 → `REQUESTED` (nothing reserved).
-4. **Approve & reserve** → NSK-01 available 700 (reserved 300) · **Mark dispatched** · **Record receipt** · **Complete & reconcile**.
-5. Inventory: NSK-01 = 700, BLR-01 = 300. Transfer tabs show the timeline, `RESERVATION / TRANSFER_OUT / TRANSFER_IN` ledger and audit trail; *Transfers* lists it as Completed; a repeated completion returns `409`.
-6. Intelligence (as **pune.manager**): *Shortage radar* → BRG-6205 below safety at PNQ-01 → **Find donors** → 220 from BLR-01 at ₹1,760 → **Create proposal** → **Confirm** → as **blr.manager** approve & dispatch → as **pune.manager** receive & complete → Pune at target (300).
-
-On a shared demo, use unique warehouse and material codes for the first flow; seeded quantities in the second flow can change as others use the app. Both flows are automated in Playwright (`pnpm test:e2e`). Full script: [docs/DEMO.md](docs/DEMO.md).
 
 ## Screens
 
